@@ -45,10 +45,13 @@ namespace KScript.Data
             return config != null ? Path.GetDirectoryName(config) : scriptFolder;
         }
 
+        // Config copies retain the same immutable URL string across requests. Never retain
+        // old credentials after a reload, or cache relative SQLite paths across projects.
+        private static readonly ConditionalWeakTable<string, DatabaseSettings> ServerUrls = new();
+
         /// <summary>The settings of a connection, read from the config of the script in <paramref name="folder"/>.</summary>
         public static DatabaseSettings Resolve(KScriptHost host, string folder, string name)
         {
-            string root = ProjectFolder(folder);
             ScriptMap config = ConfigValue.For(host, folder).Values.GetValueOrDefault("database") as ScriptMap;
             string wanted = name ?? (config?.GetValueOrDefault("default") is object d && d != null ? Values.ToStr(d) : DefaultName);
             var connections = config?.GetValueOrDefault("connections") as ScriptMap;
@@ -65,7 +68,12 @@ namespace KScript.Data
                 string env = Environment.GetEnvironmentVariable("DATABASE_URL");
                 options = new ScriptMap { ["url"] = string.IsNullOrWhiteSpace(env) ? "sqlite:" + DefaultFile : env };
             }
-            return FromOptions(wanted, options, root);
+            string url = options.GetValueOrDefault("url") as string;
+            if (url != null && ServerUrls.TryGetValue(url, out var cached) && cached.Name == wanted)
+                return cached;
+            var settings = FromOptions(wanted, options, ProjectFolder(folder));
+            if (url != null && settings.Address != null) ServerUrls.TryAdd(url, settings);
+            return settings;
         }
 
         internal static IEnumerable<string> LocalFiles(string folder, ConfigValue settings = null)
@@ -547,8 +555,42 @@ namespace KScript.Data
                 using DbCommand command = Command(connection, transaction, statement, interpreter);
                 using DbDataReader reader = command.ExecuteReader();
                 if (reader.FieldCount == 0) return (object)(double)reader.RecordsAffected;
-                return ReadAll(reader);
+                return ReadPlainRows(reader);
             });
+
+        // @sql returns script values directly. Model queries still need the raw provider types.
+        private static List<object> ReadPlainRows(DbDataReader reader)
+        {
+            var rows = new List<object>();
+            if (!reader.Read()) return rows;
+            int count = reader.FieldCount;
+            var names = new string[count];
+            var first = new ScriptMap(count);
+            for (int i = 0; i < count; i++)
+            {
+                names[i] = reader.GetName(i);
+                first[names[i]] = KScript.Data.Rows.Plain(reader.GetValue(i));
+            }
+            rows.Add(first);
+            bool unique = first.Count == count;
+            while (reader.Read())
+            {
+                if (unique)
+                {
+                    var values = new object[count];
+                    for (int i = 0; i < count; i++) values[i] = KScript.Data.Rows.Plain(reader.GetValue(i));
+                    rows.Add(ScriptMap.WithSharedNames(names, values));
+                }
+                else
+                {
+                    // For duplicate column labels the last value wins, as in ReadAll.
+                    var row = new ScriptMap(count);
+                    for (int i = 0; i < count; i++) row[names[i]] = KScript.Data.Rows.Plain(reader.GetValue(i));
+                    rows.Add(row);
+                }
+            }
+            return rows;
+        }
 
         /// <summary>The tables in the database.</summary>
         public List<string> Tables(Interpreter interpreter) =>
