@@ -3,6 +3,7 @@
 'use strict';
 
 const cp = require('child_process');
+const { readCatalog, pickCommand } = require('./commandPicker');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -173,6 +174,30 @@ function registerCommands(vscode, context, server) {
     };
   }
 
+  async function runCommand() {
+    const folder = await projectFolder('run a command');
+    if (!folder) return;
+    const found = kscript('run a command');
+    if (!found) return;
+    let commands;
+    try {
+      commands = await readCatalog(found, folder.uri.fsPath);
+    } catch (error) {
+      return vscode.window.showWarningMessage('Cannot read KScript commands: ' + error.message);
+    }
+    if (!commands.length) {
+      const choice = await vscode.window.showQuickPick([
+        { label: 'Run Project', id: 'runProject' }, { label: 'Serve Site', id: 'serve' },
+        { label: 'Check Project', id: 'check' }, { label: 'Run Tests', id: 'runTests' },
+      ], { title: 'Update KScript for configurable commands' });
+      if (choice) return vscode.commands.executeCommand('kscript.' + choice.id);
+      return;
+    }
+    const args = await pickCommand(vscode, commands);
+    if (!args || !(await saveFolder(folder))) return;
+    return runTask(found, args.join(' '), args[0], args, { folder, focus: true, background: args[0] === 'serve' });
+  }
+
   const runProjectTests = inProject('test', 'run tests', ['test'], { group: vscode.TaskGroup.Test });
   // `kscript run` with no script: the project's entry script (app.main in kscript.json, main.kscript or index.kscript).
   const runProject = inProject('run', 'run the project', ['run'], { env: RUN_ENV, focus: true });
@@ -214,6 +239,7 @@ function registerCommands(vscode, context, server) {
   }
 
   context.subscriptions.push(
+    vscode.commands.registerCommand('kscript.runCommand', runCommand),
     vscode.commands.registerCommand('kscript.run', run),
     vscode.commands.registerCommand('kscript.runProject', () => runProject()),
     vscode.commands.registerCommand('kscript.runTests', () => runTests()),
