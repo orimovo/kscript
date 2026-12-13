@@ -67,7 +67,7 @@ namespace KScript.Language.Features
             return at < offset && at >= 2 && text[at - 1] == '>' && text[at - 2] == '-';
         }
 
-        /// <summary>True when the word before the spaces that end at <paramref name="offset"/> names a type next: extends, as, catch.</summary>
+        /// <summary>True when the word before the spaces that end at <paramref name="offset"/> names a type next: extend, extends, as, catch.</summary>
         private static bool TypeKeywordBeforeSpaces(string text, int offset)
         {
             int at = offset;
@@ -77,7 +77,7 @@ namespace KScript.Language.Features
             while (start > 0 && char.IsLetter(text[start - 1])) start--;
             if (start > 0 && Lexer.IsIdentChar(text[start - 1])) return false;
             string word = text.Substring(start, at - start);
-            return word is "extends" or "as" or "catch" or "throw";
+            return word is "extend" or "extends" or "as" or "catch" or "throw";
         }
 
         /// <summary>The comparison words, which are the XML spellings: a .kscript file writes the symbols.</summary>
@@ -168,6 +168,7 @@ namespace KScript.Language.Features
 
         private List<CompletionItem> GetCompletionsCore(DocumentAnalysis analysis, int offset, string trigger)
         {
+            if (ExtendTargetCompletions(analysis, offset) is List<CompletionItem> targets) return targets;
             if (CompletionSlots(analysis, offset, trigger) is List<CompletionItem> slot) return slot;
             List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);
             if (PageCursorCompletions(analysis, offset) is List<CompletionItem> page) return page;
