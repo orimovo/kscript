@@ -18,7 +18,6 @@
 "84FQ1egB8C1oeYvunj6M5W":"고객의 이름과 주소입니다.",
 "8prtStDm1U7_yPic1Vi1qI":"페이지 머리글이에요: '왼쪽 | 가운데 | 오른쪽' 형식이며, [page], [pages], [title], [author], [date]를 쓸 수 있어요.",
 "9Inm8gkWgGBWLWVVhPsYu5":"표 아래에 표시되는 결제 정보 또는 약관입니다.",
-"9QIVHdtvu49bsuTMu2iHjQ":"<code>title</code> <span class=\"req\">필수</span>",
 "9t1Zj5gwFu6ofkGbggRqwX":"<a href=\"#el-code\"><span class=\"f-xml\">&lt;Code&gt;</span><span class=\"f-ks\">Code</span></a>",
 "AUaNkm_Kp29YpvZPgjzOkL":"true이면 이 섹션을 새 페이지에서 시작합니다.",
 "AVSAqXwxZ-aFQAxqJYD_k3":"LaTeX로 작성한 디스플레이 수식입니다. numbered: false가 아니면 번호가 붙습니다. 텍스트는 작성된 그대로 사용하므로 중괄호는 LaTeX 문법을 따릅니다. matrix, cases, aligned 안에서는 줄바꿈이 행을 구분합니다.",

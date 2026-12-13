@@ -33,6 +33,12 @@ namespace KScript.UI
         {
             UINode parent = UISession.CurrentParent
                 ?? throw run.Error($"<{run.Element.Name}> only works inside <KScript.Window>.", null, ErrorTypes.Syntax);
+            if (type == "Menu" && parent.Type != "Window")
+                throw run.Error($"<Menu> belongs directly inside <Window>.", null, ErrorTypes.Syntax);
+            if (type is "MenuItem" or "MenuSeparator" && parent.Type != "Menu")
+                throw run.Error($"<{type}> belongs inside <Menu>.", null, ErrorTypes.Syntax);
+            if (parent.Type == "Menu" && type is not ("MenuItem" or "MenuSeparator"))
+                throw run.Error($"A <Menu> only accepts <MenuItem> and <MenuSeparator>.", null, ErrorTypes.Syntax);
             var node = new UINode(type, run.Element);
             ReadProps(run, node, run.Scope);
             parent.Children.Add(node);

@@ -30,6 +30,7 @@ namespace KScript.Tests;
 /// shows every budget that moved. A built-in no example calls yet is listed in <see cref="Unmeasured"/>, which may
 /// only shrink.
 /// </summary>
+[Collection("KScript.UI")]
 public class BuiltInBudgetTests
 {
     /// <summary>How many times its recorded bytes a call may allocate.</summary>
@@ -204,12 +205,10 @@ public class BuiltInBudgetTests
         "statement Sql",
         "statement Table",
         "statement Task",
-        "statement Text",
         "statement TextBox",
         "statement Timer",
         "statement Tr",
         "statement VSpace",
-        "statement Window",
         "statement break",
         "statement case",
         "statement catch",
@@ -311,6 +310,14 @@ public class BuiltInBudgetTests
     /// <summary>The code every built-in already has to run: the method guides' examples and the docs' runnable ones.</summary>
     private static IEnumerable<Action> Examples()
     {
+        // Desktop statements need a window session, but no display or event loop.
+        yield return () =>
+        {
+            var previous = UI.UIPackage.Host;
+            UI.UIPackage.Host = _ => { };
+            try { ScriptRunner.Run(UIDesktopCoverageTests.MenuExample, path: "notes.kscript"); }
+            finally { UI.UIPackage.Host = previous; }
+        };
         foreach (var example in MethodGuideTests.RunnableExamples())
             yield return () => MethodGuideTests.RunExample(example.Code, example.Files);
         foreach (var (_, format, code, input) in DocsTests.Examples().Where(e => e.Format == "kscript"))

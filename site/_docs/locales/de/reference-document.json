@@ -133,7 +133,6 @@
 "ulDpcYxCTDKr0rva8yeiaP":"true macht die Zeile zu einer Kopfzeile, die oben auf jeder Seite wiederholt wird.",
 "wGd5gdP30YVRr-o4zc7Hoa":"Die Überschrift (Standard: Contents).",
 "wtArYCq031jYaNj4EdKdGN":"true beginnt ihn auf einer neuen Seite.",
-"xja4FHSiCBw-rRsM_OIba3":"<code>title</code> <span class=\"req\">erforderlich</span>",
 "y-pFSkvjlA1HMKcO6OhWev":"Arbeiten, Berichte, Briefe und Rechnungen mit LaTeX-Formeln, gespeichert als PDF, LaTeX, Word, Markdown oder HTML, ohne TeX-Installation.",
 "yRuC_luUkN5vHiXIsPIK3g":"numerisch ([1]) oder Autor-Jahr ((Conway, 1970)).",
 "yXXCBFV-B-e3rF8k8VFrEU":"<a class=\"anchor\" href=\"#cmd-latex-escape\">#</a><code>@<span class=\"name\">latex_escape</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",

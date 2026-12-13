@@ -172,6 +172,28 @@ Window(title: 'Tea timer', width: 280, height: 160, theme: dark, padding: 16, no
 
 The window is 280 by 160 and can't be resized. The time is gold on the dark theme, and hovering the rounded **Start** button shows *Start brewing*. A click changes the text to `Brewing`.
 
+### Menus and window frames
+
+```kscript
+import KScript.UI
+
+Window(title: 'Notes', min_width: 320, max_width: 960, min_height: 200, max_height: 720, titlebar: system) {
+  $count = 0
+  Menu(title: 'Notes', application) {
+    MenuItem(increment: $count) "New note"
+    MenuSeparator()
+    MenuItem(on_click: @close_window()) "Close"
+  }
+  Text "Notes: {$count}"
+}
+```
+
+Place `Menu` directly inside `Window`. On macOS, `application` adds commands to the app menu. Other menus use the menu bar. On desktops without a global menu, the bar appears inside the window.
+
+`titlebar` accepts `system`, `border` or `none`. With no title bar, provide a way to close the window. Set `minimizable`, `maximizable` or `taskbar` to `false` to hide those controls or the taskbar entry where supported.
+
+For both scripts and compiled apps, `icon: 'notes.png'` overrides the project’s `app.icon` for the open window. Use `app.icon` for the executable and Dock. Window settings apply when the window opens. Titles and menus update after each action.
+
 ### Components
 
 A [component](components.md#components-in-windows-and-the-terminal) with a window `render` is drawn by writing it as a statement, such as `NoteCard(title: 'Milk')`. Each one keeps its own state.

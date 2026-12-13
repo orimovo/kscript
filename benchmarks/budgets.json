@@ -2773,6 +2773,18 @@
       "microseconds": 0.8,
       "bytes": 516
     },
+    "statement Menu": {
+      "microseconds": 3,
+      "bytes": 2912
+    },
+    "statement MenuItem": {
+      "microseconds": 5.4,
+      "bytes": 1404
+    },
+    "statement MenuSeparator": {
+      "microseconds": 0.2,
+      "bytes": 664
+    },
     "statement Migration": {
       "microseconds": 2.8,
       "bytes": 1533
@@ -2792,6 +2804,14 @@
     "statement Socket": {
       "microseconds": 11.2,
       "bytes": 3746
+    },
+    "statement Text": {
+      "microseconds": 0.4,
+      "bytes": 800
+    },
+    "statement Window": {
+      "microseconds": 27.3,
+      "bytes": 7360
     },
     "statement after_each": {
       "microseconds": 0.8,
