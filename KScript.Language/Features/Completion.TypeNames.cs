@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using KScript.Language.Analysis;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
@@ -8,6 +9,44 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         private static readonly string[] EqualityOperators = { "===", "!==", "==", "!=" };
+
+        private static readonly Regex ExtendTargetLine = new(@"^[ \t]*extend[ \t]+(\w*)$", RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// <c>extend ‸</c>: the types methods can be added to. The built-in and package types, then the types and models
+        /// this file sees, then those the project keeps in other files, each with its import. Null anywhere else.
+        /// </summary>
+        private List<CompletionItem> ExtendTargetCompletions(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code || offset <= 0 || offset > analysis.Source.Text.Length) return null;
+            string text = analysis.Source.Text;
+            int lineStart = text.LastIndexOf('\n', offset - 1) + 1;
+            Match header = ExtendTargetLine.Match(text.Substring(lineStart, offset - lineStart));
+            if (!header.Success) return null;
+            int end = offset;
+            while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+            TextSpan replace = TextSpan.FromBounds(offset - header.Groups[1].Length, end);
+
+            IEnumerable<string> builtIn = Analyzer.ExtendableTypes.Concat(Catalog.MethodReceivers).Where(n => n != KType.Any).Distinct(StringComparer.Ordinal);
+            IEnumerable<string> declared = analysis.Symbols
+                .Where(s => s.Alias == null && s.Shape.Type == KType.Type && s.Shape.Instance?.Type == KType.Map)
+                .Select(s => s.Name);
+            var items = declared.Distinct(StringComparer.Ordinal).Select(n => ExtendTargetItem(n, "type", "0", replace))
+                .Concat(builtIn.Select(n => ExtendTargetItem(n, "built-in type", "1", replace)))
+                .ToList();
+            // Only a type or a model holds methods of its own: an enum's or an error's name can't be extended.
+            items.AddRange(ProjectTypeCompletions(analysis, replace, "type", "model"));
+            return items;
+        }
+
+        private static CompletionItem ExtendTargetItem(string name, string detail, string group, TextSpan replace) => new CompletionItem
+        {
+            Label = name,
+            Kind = CompletionKind.Value,
+            Detail = detail,
+            ReplaceSpan = replace,
+            SortText = group + name,
+        };
 
         /// <summary>
         /// Where a value's <c>->type()</c> is compared with a type: after <c>$line->type() == ‸</c> (or !=, ===, !==) and at
