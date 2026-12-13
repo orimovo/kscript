@@ -9,6 +9,7 @@
 "A5Ntq2tv3O4JaSyEUFMfs7":"Все команды и настройки расширения KScript для VS Code, с их ключами и значениями по умолчанию.",
 "ARqutsFlUepD3AOEuEsCp7":"Исполняемый файл <code>kscript</code>, который запускает языковой сервер. Оставьте пустым, чтобы использовать установленный KScript (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, затем ваш <code>PATH</code>). kscript, собранный из исходного кода, тоже подойдёт. <code>~</code> и <code>${env:NAME}</code> раскрываются.",
 "BqDVvoY--KlBjH-0S0OUUW":"<strong>KScript: Format Project</strong>",
+"ExynvmEytzMvGagJM8EEl2":"Позволяет выбрать команду, настроить её параметры и выполнить её в папке проекта.",
 "H1AaRNVhhWw0hMRDD1Fl_0":"<strong>KScript: Run Tests</strong>",
 "HLpYc2TabS1jqormAxJkb2":"Все команды и настройки расширения KScript для VS Code. Установите его командой <code>kscript ide install</code>. Всё, что редактор делает при вводе, например автодополнение и быстрые исправления, поступает от языкового сервера в <code>kscript</code>, поэтому его получают и другие редакторы: см. <a href=\"../guide/install.html#editor-support\">Поддержка редакторов</a>.",
 "JfwSpYaaXsenPJMxQsDFK0":"Запускает <code>kscript run</code> в папке проекта: его главный скрипт (<code>app.main</code>, <code>main.kscript</code> или <code>index.kscript</code>). <strong>Run Script</strong> делает то же самое, если ни один скрипт не открыт.",

@@ -3181,6 +3181,7 @@
 "hQiXDgQ_82T_VLjTTt8aIB":"Una cantidad de dinero para la configuración regional: @format_currency(9.5, 'EUR') es €9.50 en en y 9,50 € en fr.",
 "hRdM_NXXJ7_iU31zYC-yUw":"string->wrap()",
 "hS-M9kXGEiQZQuRDeFSimm":"Se ejecuta solo cuando el evento se origina en este mismo elemento, no en algo que contiene: self.",
+"hSSg3xSQlUfGI7RQTTkCOf":"Permite elegir un comando, configurar sus opciones y ejecutarlo en la carpeta del proyecto.",
 "hS_FNRKKUmw2zZoaf7_iJA":"paths.styles",
 "hTUAVJZ6WD1e7Ep13fCIwT":"@write_atomic()",
 "hTYk6U-sTNToUnUpGZS-vi":"Variables integradas",

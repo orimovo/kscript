@@ -17,6 +17,7 @@
 "JgDiIj2OiS4rePXR-NwSm9":"<strong>KScript: Format Project</strong>",
 "K-6X3Gr6H3inEcVDKiAj-4":"列出项目中所有KScript文件的问题，按<code>kscript check</code>报告的内容显示，而不仅限于已打开的文件。",
 "K6-LXBDtKPLmH9eMCd58wc":"运行<code>kscript docs</code>，在浏览器中打开本文档。悬停提示中的<strong>Open docs</strong>链接会直接打开与该提示相关的内容。",
+"MeBYYdjxDXpWF0O-qL1eF1":"可选择命令、设置选项并在项目文件夹中运行该命令。",
 "PKC9HfCxbmlt2hN3ebQKD0":"<strong>KScript: 显示语言服务器输出</strong>",
 "Q8Na33b1FtkYauhqGV9V_H":"运行语言服务器的 <code>kscript</code> 可执行文件。留空则使用已安装的 KScript（<code>~/.kscript/bin</code>、<code>%LOCALAPPDATA%\\Programs\\kscript</code>，然后是你的 <code>PATH</code>）。从源码构建的 kscript 也可以。<code>~</code> 和 <code>${env:NAME}</code> 会被展开。",
 "R3o61w1O5UBSo0XPwZopVM":"<strong>KScript: 运行命令…</strong>",

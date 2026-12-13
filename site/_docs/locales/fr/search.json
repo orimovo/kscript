@@ -713,6 +713,7 @@
 "9DP1sg20oOTJgQBaaVgV4J":"Vrai si un dossier se trouve à ce chemin.",
 "9DbE5pV3a7FrU2VwGekwZq":"formatted_file",
 "9EAbGkAxYay3nsbOmfQnL3":"Inscription et connexion",
+"9FL4WN57udyT0VW64qliih":"Permet de choisir une commande, de définir ses options et de l’exécuter dans le dossier du projet.",
 "9GUcgd5pyZnGLfUue2BY6P":"Exécute un script ($args contient les arguments ; --env choisit kscript.staging.json, .env.staging...). Le mot run peut être omis. Sans script, ou avec un dossier, exécute le script principal : app.main dans kscript.json, puis main.kscript, puis index.kscript.",
 "9Gq5ohTIh9oSGQFNItGFX3":"La partie après / : html dans text/html.",
 "9HLUo6pRqTuCfSg-OElzz5":"Une balise de langue (BCP 47) comme en, en-GB ou pt-BR, dans sa casse habituelle.",

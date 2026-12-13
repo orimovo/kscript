@@ -23,6 +23,7 @@
 "O8TMmFyfcDAzh3racgP0CM":"Liste les problèmes de chaque fichier KScript du projet, tels que <code>kscript check</code> les signale, et pas seulement pour les fichiers ouverts.",
 "ODGqUA7g2wPs5Vt5cc5MAW":"Exécute les tests du fichier de test ouvert (<code>*.test.kscript</code> ou <code>*.test.ks.xml</code>). Chaque test figure aussi dans la vue Tests, où il peut être exécuté seul.",
 "OSMEFA3PxP85u-AX4xv70S":"Exécute <code>kscript fmt</code> sur l'ensemble du projet.",
+"RfboUSgBJDQ6dcx0p2PYwB":"Permet de choisir une commande, de définir ses options et de l’exécuter dans le dossier du projet.",
 "RrEZH8-iHwKoiIIcESMD8T":"<a class=\"prev\" href=\"../reference/directives.html\"><span>Précédent</span>Directives et gestionnaires de page</a><a class=\"next\" href=\"../reference/environment.html\"><span>Suivant</span>Variables d'environnement</a>",
 "Y2YlbihsrzG-xbKjza7vzT":"<strong>KScript : Formater le projet</strong>",
 "YkHEvKD7pSTtvJFdP7lmm1":"Enregistre le script ouvert et l'exécute dans le débogueur, en s'arrêtant à ses points d'arrêt. <strong>F5</strong> fait de même, ainsi que <strong>Déboguer</strong> au-dessus de la première ligne d'un script. Voir <a href=\"../guide/debugging.html\">Débogage</a>.",

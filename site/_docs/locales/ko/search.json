@@ -425,6 +425,7 @@
 "4ejeQ8YCY8rzYe5FZzoylv":"date->is_same()",
 "4f8C3ph8fYxC_Gv7roJ1YO":"paths.listeners",
 "4gT9MhrqgpfEBAoa_Am4I6":".kscript 형식과 XML",
+"4ik17i4usNkogm0rQWQ8F-":"명령을 선택하고 옵션을 설정한 다음 프로젝트 폴더에서 실행할 수 있습니다.",
 "4jATsZdJs0zw3eNUijYyiK":"KScript 소스 라이브러리를 릴리스된 버전으로 설치하거나, 설치된 것을 새 버전으로 올리거나, 프로젝트에 고정된 라이브러리를 복원합니다.",
 "4kFErzDD8tsgXypP505MwO":"로그인한 사용자가 이 시간 안에 로그인했거나 패스키를 확인했다면 true를 반환합니다. 기본값은 http.auth.confirm_within이며, 설정이 없으면 5분입니다. 민감한 작업 전에 패스키 확인을 요청할 때 사용하세요.",
 "4kQCF4LnspiS-f1FVdPxW8":"세션이나 API 토큰으로 누군가 로그인되어 있으면 true를 반환합니다.",

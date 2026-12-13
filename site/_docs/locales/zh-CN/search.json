@@ -3073,6 +3073,7 @@
 "fnt3zAr608eG-956ItT1ZK":"安装",
 "fo4zT6ChyjpOuZBPQt1TD7":"@assert_response()",
 "fokwRK-O5GgzPcnl0KYfaq":"以这些参数调用该函数。",
+"fpMMYH8nfmDr2x0gH2J4XB":"可选择命令、设置选项并在项目文件夹中运行该命令。",
 "fpNl3nFo101GqRGZ68WL7A":"list->rotate()",
 "fu3aeZ6mhYU7x4VY3D3N5r":"告诉浏览器删除 cookie 的响应(一个名称、名称列表,或对带路径或域的 cookie 用 @cookie(name, path:, domain:)),并去掉部分头…",
 "fvJnbqTG9Apngg3yvqMdwJ":"一组值:[1, 2, 3]。T[] 是 T 的列表,例如 string[]。",
