@@ -179,7 +179,7 @@ import KScript.UI
 
 Window(title: 'Notes', min_width: 320, max_width: 960, min_height: 200, max_height: 720, titlebar: system) {
   $count = 0
-  Menu(title: 'Notes', application: true) {
+  Menu(title: 'Notes', application) {
     MenuItem(increment: $count) "New note"
     MenuSeparator()
     MenuItem(on_click: @close_window()) "Close"
@@ -188,7 +188,7 @@ Window(title: 'Notes', min_width: 320, max_width: 960, min_height: 200, max_heig
 }
 ```
 
-Place `Menu` directly inside `Window`. On macOS, `application: true` adds commands to the app menu. Other menus use the menu bar. On desktops without a global menu, the bar appears inside the window.
+Place `Menu` directly inside `Window`. On macOS, `application` adds commands to the app menu. Other menus use the menu bar. On desktops without a global menu, the bar appears inside the window.
 
 `titlebar` accepts `system`, `border` or `none`. With no title bar, provide a way to close the window. Set `minimizable`, `maximizable` or `taskbar` to `false` to hide those controls or the taskbar entry where supported.
 

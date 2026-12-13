@@ -83,23 +83,25 @@ public class UIDesktopCoverageTests
         }
     }
 
+    internal const string MenuExample = """
+        import KScript.UI
+
+        Window(title: 'Notes', min_width: 320, max_width: 640, min_height: 240, max_height: 400,
+               titlebar: border, not taskbar, not minimizable, not maximizable) {
+          $count = 0
+          Menu(title: 'File') {
+            MenuItem(increment: $count) "New {$count}"
+            MenuSeparator()
+            MenuItem(disabled: $count == 0, on_click: @close_window()) "Close"
+          }
+          Text "{$count}"
+        }
+        """;
+
     [Fact]
     public void WindowOptionsAndMenuCommandsSurviveRedraw()
     {
-        WithWindow("""
-            import KScript.UI
-
-            Window(title: 'Notes', min_width: 320, max_width: 640, min_height: 240, max_height: 400,
-                   titlebar: border, not taskbar, not minimizable, not maximizable) {
-              $count = 0
-              Menu(title: 'File') {
-                MenuItem(increment: $count) "New {$count}"
-                MenuSeparator()
-                MenuItem(disabled: $count == 0, on_click: @close_window()) "Close"
-              }
-              Text "{$count}"
-            }
-            """, (s, view) =>
+        WithWindow(MenuExample, (s, view) =>
         {
             var window = view.Window;
             Assert.Equal(320, window.MinWidth);
