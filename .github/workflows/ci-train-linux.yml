@@ -54,6 +54,7 @@ jobs:
       # each test's time goes to a file per assembly (KSCRIPT_TEST_TIMES_DIR), which the next step reads.
       # .github/scripts/run-tests.sh adds a line every 20 seconds with how many tests have finished.
       - name: Test (shard ${{ matrix.shard }})
+        id: tests
         env:
           KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
@@ -62,6 +63,7 @@ jobs:
         run: >-
           .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net11.0/KScript.Language.Tests.dll
           KScript.Tests/bin/Release/net11.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          --logger trx --results-directory test-results
           -- RunConfiguration.MaxCpuCount=0
 
       - name: List the tests over 500 ms
@@ -73,6 +75,14 @@ jobs:
       - name: List the failed tests
         if: failure()
         run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Test (linux, ${{ matrix.shard }})"
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure())
+        uses: ./.github/actions/test-engine
+        with:
+          results: test-results
+          job-name: test (linux)
+          outcome: ${{ steps.tests.outcome }}
 
       # Each test's time, for .github/scripts/test-weights.py: the weights the shards are split by.
       - uses: actions/upload-artifact@v6
@@ -114,7 +124,18 @@ jobs:
         run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - name: Check the samples and new projects
+        id: samples
+        env:
+          KSCRIPT_JUNIT_DIR: ${{ github.workspace }}/test-results
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net11.0/KScript.dll"
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure()) && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('test-results/samples-*.xml') != ''
+        uses: mergifyio/gha-mergify-ci@v42
+        with:
+          report_path: test-results/samples-*.xml
+          job_name: samples (linux)
+          test_step_outcome: ${{ steps.samples.outcome }}
 
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
       - name: Stop the run
@@ -150,21 +171,41 @@ jobs:
         run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - name: Check every built-in's budget
+        id: builtins
         env:
           KSCRIPT_CHECK_BUDGETS: '1'
         run: >-
           dotnet test KScript.Tests/bin/Release/net11.0/KScript.Tests.dll --logger "console;verbosity=normal"
           --filter "FullyQualifiedName~BuiltInBudgetTests"
+          --logger trx --results-directory test-results/builtins
 
       # Bytes per request kscript serve allocates for benchmarks/web's pages (benchmarks/serve-budgets.json,
       # KScript.Tests/ServeBudgetTests.cs), to 1.25x as above. A process of its own: it counts every thread's
       # allocations, so nothing the built-ins' examples left running may share it.
       - name: Check kscript serve's allocations per request
+        id: serve
         env:
           KSCRIPT_CHECK_BUDGETS: '1'
         run: >-
           dotnet test KScript.Tests/bin/Release/net11.0/KScript.Tests.dll --logger "console;verbosity=normal"
           --filter "FullyQualifiedName~ServeBudgetTests"
+          --logger trx --results-directory test-results/serve
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure())
+        uses: ./.github/actions/test-engine
+        with:
+          results: test-results/builtins
+          job-name: budgets (built-ins)
+          outcome: ${{ steps.builtins.outcome }}
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure()) && steps.serve.outcome != 'skipped'
+        uses: ./.github/actions/test-engine
+        with:
+          results: test-results/serve
+          job-name: budgets (serve)
+          outcome: ${{ steps.serve.outcome }}
 
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
       - name: Stop the run
@@ -266,6 +307,7 @@ jobs:
         run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - name: Test on ${{ matrix.name }}
+        id: tests
         env:
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
           SERVER_VARIABLE: ${{ matrix.variable || 'KSCRIPT_TEST_DATABASE_URL' }}
@@ -273,7 +315,15 @@ jobs:
           TEST_FILTER: ${{ matrix.filter || 'FullyQualifiedName~KScript.Tests.Data|FullyQualifiedName~KScript.Tests.DatabaseServer|FullyQualifiedName~KScript.Tests.QueueTests' }}
         run: |
           export "$SERVER_VARIABLE=$SERVER_URL"
-          dotnet test KScript.Tests/bin/Release/net11.0/KScript.Tests.dll --logger "console;verbosity=minimal" --filter "$TEST_FILTER"
+          dotnet test KScript.Tests/bin/Release/net11.0/KScript.Tests.dll --logger "console;verbosity=minimal" --filter "$TEST_FILTER" --logger trx --results-directory test-results
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure())
+        uses: ./.github/actions/test-engine
+        with:
+          results: test-results
+          job-name: databases (${{ matrix.name }})
+          outcome: ${{ steps.tests.outcome }}
 
       # Each failed test once more, together at the end of the log, as annotations on the test's line, and as a
       # table in the job summary (.github/scripts/test-failures.py).
@@ -321,6 +371,7 @@ jobs:
         run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - name: Test on Meilisearch
+        id: tests
         env:
           KSCRIPT_TEST_MEILISEARCH_URL: http://127.0.0.1:7700
           KSCRIPT_TEST_MEILISEARCH_KEY: kscript-test-key
@@ -328,6 +379,15 @@ jobs:
         run: >-
           dotnet test KScript.Tests/bin/Release/net11.0/KScript.Tests.dll --logger "console;verbosity=minimal"
           --filter "FullyQualifiedName~KScript.Tests.Search"
+          --logger trx --results-directory test-results
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure())
+        uses: ./.github/actions/test-engine
+        with:
+          results: test-results
+          job-name: search (meilisearch)
+          outcome: ${{ steps.tests.outcome }}
 
       - name: List the failed tests
         if: failure()
@@ -374,9 +434,30 @@ jobs:
         run: npm ci
 
       - name: Check and unit test
+        id: unit
+        env:
+          # The usual output, plus a JUnit report of the unit tests.
+          NODE_OPTIONS: >-
+            --test-reporter=tap --test-reporter-destination=stdout
+            --test-reporter=junit --test-reporter-destination=${{ github.workspace }}/junit.xml
         run: |
           npm run check
           npm test
+
+      # Node writes top-level tests straight under <testsuites>, and Test Engine needs a <testsuite>.
+      - name: Group the results into a suite
+        if: success() || failure()
+        shell: bash
+        run: |
+          [ ! -f "$GITHUB_WORKSPACE/junit.xml" ] || sed -i 's|<testsuites>|<testsuites><testsuite name="vscode">|; s|</testsuites>|</testsuite></testsuites>|' "$GITHUB_WORKSPACE/junit.xml"
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure()) && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('junit.xml') != ''
+        uses: mergifyio/gha-mergify-ci@v42
+        with:
+          report_path: junit.xml
+          job_name: vscode (unit)
+          test_step_outcome: ${{ steps.unit.outcome }}
 
       - name: Package
         run: npm run package

@@ -17,12 +17,28 @@ permissions:
 jobs:
   timings:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: python3 .github/scripts/test_ci_timings.py
+      # unittest writes no JUnit report itself.
+      - name: Test the timing scripts
+        id: tests
+        run: |
+          sudo apt-get install -y --no-install-recommends python3-xmlrunner
+          python3 -m xmlrunner discover -s .github/scripts -p test_ci_timings.py -o test-results
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure()) && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('test-results/*.xml') != ''
+        uses: mergifyio/gha-mergify-ci@v42
+        with:
+          report_path: test-results/*.xml
+          job_name: ci-timings
+          test_step_outcome: ${{ steps.tests.outcome }}
       - name: Compare recent jobs and measure test classes
         if: github.event_name != 'pull_request'
         env:

@@ -271,3 +271,7 @@ site/assets/releases.json
 
 # The docs translations still to do (site/_tools/docs-translations.sh missing)
 docs-translations.todo.json
+
+# Test reports CI sends to Mergify Test Engine
+test-results/
+junit.xml

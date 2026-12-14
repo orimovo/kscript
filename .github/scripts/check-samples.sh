@@ -25,8 +25,8 @@ group "Run KScript tests"
 scripts=()
 while IFS= read -r file; do scripts+=("$file"); done < <(find samples/scripts -path samples/scripts/tests/performance -prune \
   -o -type f \( -name '*.test.kscript' -o -name '*.test.ks.xml' \) -print | sort)
-$k test "${scripts[@]}" samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/search samples/task-board samples/chat --compact --parallel
-$k test samples/scripts/tests/performance samples/programs --compact
+$k test "${scripts[@]}" samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/search samples/task-board samples/chat --compact --parallel ${KSCRIPT_JUNIT_DIR:+--junit "$KSCRIPT_JUNIT_DIR/samples-1.xml"}
+$k test samples/scripts/tests/performance samples/programs --compact ${KSCRIPT_JUNIT_DIR:+--junit "$KSCRIPT_JUNIT_DIR/samples-2.xml"}
 
 group "Run the data sample's migrations and seeder"
 $k db migrate --seed --project samples/data --no-ansi < /dev/null

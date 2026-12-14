@@ -80,6 +80,7 @@ jobs:
       # Both assemblies at once, each in its own process (MaxCpuCount=0), only this machine's shard of their classes,
       # with a line every 20 seconds saying how many tests have finished (.github/scripts/run-tests.sh).
       - name: Test (shard ${{ matrix.shard }})
+        id: tests
         shell: bash
         env:
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
@@ -93,7 +94,16 @@ jobs:
         run: >-
           .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net11.0/KScript.Language.Tests.dll
           KScript.Tests/bin/Release/net11.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          --logger trx --results-directory test-results
           -- RunConfiguration.MaxCpuCount=0
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure())
+        uses: ./.github/actions/test-engine
+        with:
+          results: test-results
+          job-name: test (${{ matrix.system }})
+          outcome: ${{ steps.tests.outcome }}
 
       # Each failed test once more, together at the end of the log, as annotations on the test's line, and as a
       # table in the job summary (.github/scripts/test-failures.py).
@@ -103,9 +113,20 @@ jobs:
         run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Build and test (${{ matrix.name }})"
 
       - name: Check the samples and new projects
+        id: samples
         if: matrix.samples
         shell: bash
+        env:
+          KSCRIPT_JUNIT_DIR: ${{ github.workspace }}/test-results
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net11.0/KScript.dll"
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure()) && matrix.samples && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('test-results/samples-*.xml') != ''
+        uses: mergifyio/gha-mergify-ci@v42
+        with:
+          report_path: test-results/samples-*.xml
+          job_name: samples (${{ matrix.system }})
+          test_step_outcome: ${{ steps.samples.outcome }}
 
       # Each test's time on this system, for .github/scripts/test-weights.py (the weights the shards are split by).
       - uses: actions/upload-artifact@v6
