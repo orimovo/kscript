@@ -10,9 +10,11 @@ using System.IO.Pipelines;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Threading.Tasks.Sources;
 
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Abstractions;
@@ -68,6 +70,16 @@ namespace KScript.Pages
         /// to the pool first.
         /// </summary>
         internal long PoolUntil;
+
+        // A suspended application already resumes on the pool. While that is common,
+        // use .NET's async sockets for new connections to avoid a second scheduler.
+        // Existing connections stay with their original loop for their whole lifetime.
+        private long lastSuspension;
+        private void Suspended()
+        {
+            long now = Environment.TickCount64;
+            if (Volatile.Read(ref lastSuspension) != now) Volatile.Write(ref lastSuspension, now);
+        }
 
         /// <summary>How long one request may keep a loop before requests move to the pool, in milliseconds.</summary>
         private const long HeldTooLong = 20;
@@ -244,7 +256,7 @@ namespace KScript.Pages
                 socket.NoDelay = true;
                 var connection = new Connection<TContext>(this, socket, Interlocked.Increment(ref nextId), application, tls ? certificates : null);
                 // A TLS connection reads through SslStream, on .NET's own async sockets: only plain ones join a loop.
-                if (loops != null && !tls)
+                if (loops != null && !tls && !AnswerOnPool() && Environment.TickCount64 - Volatile.Read(ref lastSuspension) >= 1000)
                 {
                     try { connection.Waiter = loops[(int)((uint)Interlocked.Increment(ref nextLoop) % (uint)loops.Length)].Join(socket); }
                     catch (Exception) { socket.Dispose(); continue; }
@@ -416,7 +428,8 @@ namespace KScript.Pages
 
             // A read started while a request with no body is answered: it notices the client leaving, and is the read
             // for the next request.
-            private Task<int> watch;
+            private ValueTask<int>? watch;
+            private SocketWatch socketWatch;
 
             public Connection(LeanServer server, Socket socket, long id, IHttpApplication<TContext> application, HttpsCertificates certificates,
                 MemoryClient memory = null)
@@ -466,7 +479,11 @@ namespace KScript.Pages
                 try { socket?.Shutdown(SocketShutdown.Send); } catch { }
                 if (watch != null)
                 {
-                    try { await Task.WhenAny(watch, Task.Delay(2000)).ConfigureAwait(false); } catch { }
+                    // Shutdown can time out before the read completes. Keep the same
+                    // task for the final drain so the pooled read is consumed once.
+                    Task<int> pendingRead = watch.Value.AsTask();
+                    watch = new ValueTask<int>(pendingRead);
+                    await Task.WhenAny(pendingRead, Task.Delay(2000)).ConfigureAwait(false);
                 }
                 else if (refused && !stopRequested)
                 {
@@ -531,8 +548,9 @@ namespace KScript.Pages
                 {
                     await CloseAsync().ConfigureAwait(false);
                     server.Closed(this);
-                    if (watch != null) { try { await watch.ConfigureAwait(false); } catch { } }
+                    if (watch != null) { try { await watch.Value.ConfigureAwait(false); } catch { } }
                     ArrayPool<byte>.Shared.Return(input);
+                    socketWatch?.Dispose();
                     ArrayPool<byte>.Shared.Return(output);
                     ArrayPool<byte>.Shared.Return(body);
                     aborted?.Dispose();
@@ -607,8 +625,7 @@ namespace KScript.Pages
                     if (watch != null)
                     {
                         // Whatever the read brought is the start of the next request.
-                        Task<int> read = watch;
-                        watch = null;
+                        ValueTask<int> read = watch.Value;
                         await SendPendingAsync().ConfigureAwait(false);
                         if (!read.IsCompleted)
                         {
@@ -616,6 +633,8 @@ namespace KScript.Pages
                             Volatile.Write(ref Deadline, Environment.TickCount64 + (long)KeepAliveTimeout.TotalMilliseconds);
                             if (stopRequested) return;
                         }
+                        // Keep the read attached through send failures and early shutdown.
+                        watch = null;
                         if (await read.ConfigureAwait(false) == 0) return;
                     }
                     // Pipelined requests already here are answered before anything is sent: one send for them all.
@@ -638,7 +657,9 @@ namespace KScript.Pages
                 if (!HasBody && consumed == filled && keepAlive)
                 {
                     consumed = filled = 0;
-                    watch = WatchAsync();
+                        watch = Waiter == null && tls == null && socket != null
+                            ? (socketWatch ??= new SocketWatch(this)).Start()
+                            : WatchAsync();
                 }
                 return 0;
             }
@@ -655,29 +676,71 @@ namespace KScript.Pages
             /// Answers the request: on this thread when it is a loop's and requests haven't been waiting lately,
             /// otherwise on the thread pool (see <see cref="PoolUntil"/>).
             /// </summary>
-            private async Task AnswerOnAsync()
+            private ValueTask AnswerOnAsync()
             {
                 LeanLoop loop = Waiter != null && !Thread.CurrentThread.IsThreadPoolThread ? Waiter.Loop : null;
-                if (loop == null)
-                {
-                    await AnswerAsync().ConfigureAwait(false);
-                    return;
-                }
-                if (server.AnswerOnPool())
-                {
-                    await Task.Yield();
-                    await AnswerAsync().ConfigureAwait(false);
-                    return;
-                }
+                if (loop == null) return AnswerAsync();
+                if (server.AnswerOnPool()) return AnswerOnPoolAsync();
                 // On the loop: the watch notices one request keeping it too long.
                 Volatile.Write(ref loop.BusySince, Environment.TickCount64 | 1);
-                Task answering;
-                try { answering = AnswerAsync(); }
+                try { return AnswerAsync(); }
                 finally { Volatile.Write(ref loop.BusySince, 0); }
-                await answering.ConfigureAwait(false);
             }
 
-            private async Task<int> WatchAsync()
+            [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+            private async ValueTask AnswerOnPoolAsync()
+            {
+                await Task.Yield();
+                await AnswerAsync().ConfigureAwait(false);
+            }
+
+            // For plain .NET sockets, fold the read-ahead into the receive completion. The socket still
+            // dispatches as usual, but no separate WatchAsync state machine resumes to wake LoopAsync.
+            // Only one read-ahead is outstanding and its consumer finishes before the next Start.
+            private sealed class SocketWatch(Connection<TContext> owner) : SocketAsyncEventArgs(unsafeSuppressExecutionContextFlow: true), IValueTaskSource<int>
+            {
+                private ManualResetValueTaskSourceCore<int> result;
+
+                internal ValueTask<int> Start()
+                {
+                    result.Reset();
+                    SetBuffer(owner.input.AsMemory());
+                    try
+                    {
+                        if (owner.socket.ReceiveAsync(this)) return new ValueTask<int>(this, result.Version);
+                    }
+                    catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+                    {
+                        if (!owner.closed) owner.Gone();
+                        return new ValueTask<int>(0);
+                    }
+                    return new ValueTask<int>(Received());
+                }
+
+                private int Received()
+                {
+                    int count = SocketError == SocketError.Success ? BytesTransferred : 0;
+                    if (count == 0 && !owner.closed) owner.Gone();
+                    owner.filled = count;
+                    return count;
+                }
+
+                protected override void OnCompleted(SocketAsyncEventArgs e)
+                {
+                    int count;
+                    try { count = Received(); }
+                    catch (Exception ex) { result.SetException(ex); return; }
+                    result.SetResult(count);
+                }
+
+                public int GetResult(short token) => result.GetResult(token);
+                public ValueTaskSourceStatus GetStatus(short token) => result.GetStatus(token);
+                public void OnCompleted(Action<object> continuation, object state, short token, ValueTaskSourceOnCompletedFlags flags) =>
+                    result.OnCompleted(continuation, state, token, flags);
+            }
+
+            [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+            private async ValueTask<int> WatchAsync()
             {
                 try
                 {
@@ -752,6 +815,18 @@ namespace KScript.Pages
             // An absolute-form target's host and port (http://host:port/path), which stands for the Host header; else null.
             private string authority;
 
+            // Field values allow horizontal tabs and bytes above ASCII. Scan long values
+            // (including bearer tokens) in blocks before decoding them.
+            private static readonly SearchValues<byte> InvalidHeaderValues = InvalidFieldBytes();
+
+            private static SearchValues<byte> InvalidFieldBytes()
+            {
+                Span<byte> invalid = stackalloc byte[32];
+                for (byte i = 0; i < invalid.Length; i++) invalid[i] = i;
+                invalid['\t'] = 0x7F;
+                return SearchValues.Create(invalid);
+            }
+
             /// <summary>Reads a request line and its headers; 0, or the status to refuse it with.</summary>
             private int ParseHead(ReadOnlySpan<byte> head)
             {
@@ -816,8 +891,7 @@ namespace KScript.Pages
                     if (b <= ' ' || b >= 0x7F || b is (byte)'(' or (byte)')' or (byte)',' or (byte)'/' or (byte)';' or (byte)'<' or (byte)'=' or (byte)'>' or (byte)'?' or (byte)'@' or (byte)'[' or (byte)'\\' or (byte)']' or (byte)'{' or (byte)'}' or (byte)'"')
                         return false;
                 valueBytes = header[(colon + 1)..].Trim(" \t"u8);
-                foreach (byte b in valueBytes)
-                    if (b < ' ' && b != '\t' || b == 0x7F) return false;
+                if (valueBytes.ContainsAny(InvalidHeaderValues)) return false;
                 name = HeaderName(nameBytes);
                 value = valueBytes.Length == 0 ? string.Empty : Encoding.UTF8.GetString(valueBytes);
                 requestHeaders.Append(name, value);
@@ -958,7 +1032,7 @@ namespace KScript.Pages
                 ReadOnlySpan<byte> pathBytes = question < 0 ? target : target[..question];
                 query = question < 0 ? string.Empty : Encoding.ASCII.GetString(target[question..]);
                 if (query == "?") query = string.Empty;
-                path = DecodePath(pathBytes);
+                path = DecodePath(pathBytes, pathBytes.Length == rawTarget.Length ? rawTarget : null);
                 return path != null;
             }
 
@@ -1008,10 +1082,10 @@ namespace KScript.Pages
                 return true;
             }
 
-            private static string DecodePath(ReadOnlySpan<byte> raw)
+            private static string DecodePath(ReadOnlySpan<byte> raw, string original)
             {
                 bool plain = raw.IndexOf((byte)'%') < 0 && raw.IndexOf("/."u8) < 0;
-                if (plain) return Encoding.ASCII.GetString(raw);
+                if (plain) return original ?? Encoding.ASCII.GetString(raw);
 
                 byte[] decoded = new byte[raw.Length];
                 int length = 0;
@@ -1295,7 +1369,8 @@ namespace KScript.Pages
 
             #region Answering a request
 
-            private async Task AnswerAsync()
+            [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+            private async ValueTask AnswerAsync()
             {
                 ResetResponse();
                 unchecked { revision++; }
@@ -1318,7 +1393,9 @@ namespace KScript.Pages
                 Exception failed = null;
                 try
                 {
-                    await application.ProcessRequestAsync(context).ConfigureAwait(false);
+                    Task processing = application.ProcessRequestAsync(context);
+                    if (!processing.IsCompleted && server.loops != null && tls == null) server.Suspended();
+                    await processing.ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -1348,7 +1425,7 @@ namespace KScript.Pages
                 }
                 finally
                 {
-                    await RunCompletedAsync().ConfigureAwait(false);
+                    if (onCompleted is { Count: > 0 }) await RunCompletedAsync().ConfigureAwait(false);
                     application.DisposeContext(context, failed);
                 }
             }
@@ -1368,7 +1445,6 @@ namespace KScript.Pages
 
             private async Task RunCompletedAsync()
             {
-                if (onCompleted == null) return;
                 while (onCompleted.TryPop(out var callback))
                 {
                     try { await callback.Key(callback.Value).ConfigureAwait(false); }
@@ -1563,12 +1639,12 @@ namespace KScript.Pages
                 if (force && pending > 64 * 1024) await SendPendingAsync().ConfigureAwait(false);
             }
 
-            private async Task SendPendingAsync()
+            private Task SendPendingAsync()
             {
-                if (pending == 0) return;
+                if (pending == 0) return Task.CompletedTask;
                 int count = pending;
                 pending = 0;
-                await SendRawAsync(output.AsMemory(0, count), default).ConfigureAwait(false);
+                return SendRawAsync(output.AsMemory(0, count), default);
             }
 
             private async Task SendRawAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel)
@@ -1635,13 +1711,18 @@ namespace KScript.Pages
             /// A flush: the buffered body goes out now, unless the whole of a Content-Length body is already written
             /// (then it goes with the response's end, in the same send as the next response).
             /// </summary>
-            internal async ValueTask<FlushResult> FlushBodyAsync(CancellationToken cancel)
+            internal ValueTask<FlushResult> FlushBodyAsync(CancellationToken cancel)
             {
-                if (completed) return new FlushResult(false, true);
+                if (completed) return ValueTask.FromResult(new FlushResult(false, true));
                 long? length = responseHeaders.ContentLength;
                 bool whole = length != null && bodySent + bodyLength == length;
                 if (buffering && (whole || bodyLength < 64 * 1024 && length != null && !started && bodyLength < length))
-                    return new FlushResult(false, false);
+                    return ValueTask.FromResult(new FlushResult(false, false));
+                return FlushNowAsync();
+            }
+
+            private async ValueTask<FlushResult> FlushNowAsync()
+            {
                 await StartResponseAsync(final: false).ConfigureAwait(false);
                 await WriteBodyAsync(force: false).ConfigureAwait(false);
                 await SendPendingAsync().ConfigureAwait(false);
@@ -1829,7 +1910,7 @@ namespace KScript.Pages
                 if (watch != null)
                 {
                     // The read started while the handshake was answered may already hold the first frames.
-                    Task<int> read = watch;
+                    ValueTask<int> read = watch.Value;
                     watch = null;
                     if (await read.ConfigureAwait(false) == 0 && consumed == filled) return 0;
                 }

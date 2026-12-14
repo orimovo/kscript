@@ -8,7 +8,7 @@ namespace KScript.Http
     internal static class NamedMatch
     {
         /// <summary><c>-?[0-9]+</c></summary>
-        public static bool Int(string text)
+        public static bool Int(ReadOnlySpan<char> text)
         {
             int end = End(text), at = 0;
             if (at < end && text[at] == '-') at++;
@@ -16,7 +16,7 @@ namespace KScript.Http
         }
 
         /// <summary><c>-?[0-9]+(\.[0-9]+)?</c></summary>
-        public static bool Number(string text)
+        public static bool Number(ReadOnlySpan<char> text)
         {
             int end = End(text), at = 0;
             if (at < end && text[at] == '-') at++;
@@ -30,7 +30,7 @@ namespace KScript.Http
         }
 
         /// <summary><c>[A-Za-z]+</c></summary>
-        public static bool Alpha(string text)
+        public static bool Alpha(ReadOnlySpan<char> text)
         {
             int end = End(text);
             if (end == 0) return false;
@@ -40,7 +40,7 @@ namespace KScript.Http
         }
 
         /// <summary><c>[A-Za-z0-9]+</c></summary>
-        public static bool Alnum(string text)
+        public static bool Alnum(ReadOnlySpan<char> text)
         {
             int end = End(text);
             if (end == 0) return false;
@@ -50,7 +50,7 @@ namespace KScript.Http
         }
 
         /// <summary><c>[a-z0-9]+(-[a-z0-9]+)*</c></summary>
-        public static bool Slug(string text)
+        public static bool Slug(ReadOnlySpan<char> text)
         {
             int end = End(text);
             if (end == 0) return false;
@@ -66,7 +66,7 @@ namespace KScript.Http
         }
 
         /// <summary><c>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}</c></summary>
-        public static bool Uuid(string text)
+        public static bool Uuid(ReadOnlySpan<char> text)
         {
             if (End(text) != 36) return false;
             for (int i = 0; i < 36; i++)
@@ -77,10 +77,10 @@ namespace KScript.Http
             return true;
         }
 
-        private static int End(string text) => text.Length;
+        private static int End(ReadOnlySpan<char> text) => text.Length;
 
         // One or more ASCII digits.
-        private static bool Digits(string text, ref int at, int end)
+        private static bool Digits(ReadOnlySpan<char> text, ref int at, int end)
         {
             int start = at;
             while (at < end && char.IsAsciiDigit(text[at])) at++;

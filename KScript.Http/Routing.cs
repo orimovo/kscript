@@ -21,7 +21,7 @@ namespace KScript.Http
             public bool Optional;
             public bool CatchAll;
             /// <summary>Whether a value fits the parameter's <c>where</c> rule; null when it has none.</summary>
-            public Func<string, bool> Constraint;
+            public Func<ReadOnlySpan<char>, bool> Constraint;
         }
 
         /// <summary>Words that name a common constraint in <c>where</c>.</summary>
@@ -39,7 +39,7 @@ namespace KScript.Http
         /// Checks for the named constraints that match just as their patterns above do, without a regular
         /// expression: a route such as /users/{id} with <c>where: 'id: int'</c> checks every request.
         /// </summary>
-        internal static readonly IReadOnlyDictionary<string, Func<string, bool>> NamedChecks = new Dictionary<string, Func<string, bool>>(StringComparer.OrdinalIgnoreCase)
+        internal static readonly IReadOnlyDictionary<string, Func<ReadOnlySpan<char>, bool>> SpanChecks = new Dictionary<string, Func<ReadOnlySpan<char>, bool>>(StringComparer.OrdinalIgnoreCase)
         {
             ["number"] = NamedMatch.Number,
             ["int"] = NamedMatch.Int,
@@ -49,12 +49,16 @@ namespace KScript.Http
             ["uuid"] = NamedMatch.Uuid,
         };
 
+        internal static readonly IReadOnlyDictionary<string, Func<string, bool>> NamedChecks =
+            SpanChecks.ToDictionary(pair => pair.Key, pair => new Func<string, bool>(text => pair.Value(text)), StringComparer.OrdinalIgnoreCase);
+
+        private readonly string[] singleCapture;
         private readonly List<Segment> segments = new List<Segment>();
 
         public RoutePattern(string path, string where = null)
         {
             Path = Normalise(path);
-            Dictionary<string, Func<string, bool>> constraints = ParseWhere(where, rules);
+            Dictionary<string, Func<ReadOnlySpan<char>, bool>> constraints = ParseWhere(where, rules);
             var parts = Path.Split('/', StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < parts.Length; i++)
             {
@@ -74,7 +78,7 @@ namespace KScript.Http
                     if (Parameters.Contains(name))
                         throw new KScriptException($"{{{name}}} is used twice in {Path}.", ErrorTypes.Http);
                     seg.Param = name;
-                    seg.Constraint = constraints.TryGetValue(name, out Func<string, bool> check) ? check : null;
+                    seg.Constraint = constraints.TryGetValue(name, out Func<ReadOnlySpan<char>, bool> check) ? check : null;
                     Parameters.Add(name);
                     segments.Add(seg);
                 }
@@ -85,6 +89,7 @@ namespace KScript.Http
                     segments.Add(new Segment { Literal = part });
                 }
             }
+            if (Parameters.Count == 1) singleCapture = [Parameters[0]];
             foreach (string name in constraints.Keys.Where(k => !Parameters.Contains(k)))
                 throw new KScriptException($"where names '{name}', but {Path} has no {{{name}}}.", ErrorTypes.Http);
         }
@@ -127,9 +132,9 @@ namespace KScript.Http
             else _ = new RoutePattern(path, where);
         }
 
-        private static Dictionary<string, Func<string, bool>> ParseWhere(string where, Dictionary<string, string> rules)
+        private static Dictionary<string, Func<ReadOnlySpan<char>, bool>> ParseWhere(string where, Dictionary<string, string> rules)
         {
-            var result = new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal);
+            var result = new Dictionary<string, Func<ReadOnlySpan<char>, bool>>(StringComparer.Ordinal);
             if (string.IsNullOrWhiteSpace(where)) return result;
             string text = where.Trim();
             if (text.StartsWith('{') && text.EndsWith('}')) text = text[1..^1];
@@ -148,7 +153,7 @@ namespace KScript.Http
                 try
                 {
                     var regex = new Regex("^(?:" + pattern + ")$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-                    result[name] = NamedChecks.TryGetValue(rule, out Func<string, bool> check) ? check : regex.IsMatch;
+                    result[name] = SpanChecks.TryGetValue(rule, out Func<ReadOnlySpan<char>, bool> check) ? check : regex.IsMatch;
                 }
                 catch (ArgumentException ex)
                 {
@@ -202,6 +207,31 @@ namespace KScript.Http
                 start = -1;
             }
             return parts;
+        }
+
+        // Scan the original path. Only captured values escape the request span.
+        // Plain paths cannot contain repeated separators or backslashes.
+        internal bool MatchPlain(ReadOnlySpan<char> path, out ScriptMap values)
+        {
+            values = null;
+            foreach (Segment segment in segments)
+            {
+                if (path.IsEmpty && !segment.Optional && !segment.CatchAll) return false;
+                int slash = segment.CatchAll ? -1 : path.IndexOf('/');
+                ReadOnlySpan<char> part = slash < 0 ? path : path[..slash];
+                path = slash < 0 ? default : path[(slash + 1)..];
+                if (segment.Literal != null)
+                {
+                    if (!part.Equals(segment.Literal, StringComparison.OrdinalIgnoreCase)) return false;
+                    continue;
+                }
+                bool absent = part.IsEmpty && segment.Optional;
+                if (!absent && segment.Constraint != null && !segment.Constraint(part)) return false;
+                string value = absent ? null : part.ToString();
+                if (singleCapture != null) values = ScriptMap.WithInlineRow(singleCapture, value);
+                else (values ??= new ScriptMap(Parameters.Count))[segment.Param] = value;
+            }
+            return path.IsEmpty;
         }
 
         internal bool TryMatch(string[] parts, out ScriptMap values)
@@ -342,17 +372,23 @@ namespace KScript.Http
         public int Line { get; init; }
 
         /// <summary>The route's $request.route_info, made once; each request gets a copy (see RouteCatalog.RequestInfo).</summary>
-        internal ScriptMap KeptInfo;
+        internal RouteCatalog.RequestInfoTemplate KeptInfo;
 
         /// <summary>
         /// For an inline route: which of the request's parts (see HttpApp.ControllerNames) its code could name, worked
         /// out once. A part whose name appears nowhere in the code is never declared, so it isn't looked up either.
         /// </summary>
-        internal bool[] InlineNames;
+        internal HttpApp.InlineBindings Bindings;
 
-        public bool Allows(string method) =>
-            Methods.Count == 0 || Methods.Contains(method, StringComparer.OrdinalIgnoreCase)
-            || (string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase) && Methods.Contains("GET"));
+        public bool Allows(string method)
+        {
+            if (Methods.Count == 0) return true;
+            bool head = string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase);
+            for (int i = 0; i < Methods.Count; i++)
+                if (string.Equals(Methods[i], method, StringComparison.OrdinalIgnoreCase)
+                    || (head && Methods[i] == "GET")) return true;
+            return false;
+        }
 
         /// <summary>What answers the route, for <c>kscript routes</c>.</summary>
         public string Target =>
@@ -386,6 +422,8 @@ namespace KScript.Http
     /// <summary>The routes of a site, in the order they were declared. The first route that matches wins.</summary>
     public sealed class RouteTable
     {
+        // Public Match must always give callers a fresh mutable parameter map.
+        private readonly List<RouteMatch> literals = new();
         private readonly List<Route> routes = new List<Route>();
         private readonly Dictionary<string, Route> named = new Dictionary<string, Route>(StringComparer.Ordinal);
 
@@ -399,7 +437,26 @@ namespace KScript.Http
                     throw new KScriptException($"Two routes are named {route.Name}: {other} and {route}. Route names must be unique.", ErrorTypes.Http);
                 named[route.Name] = route;
             }
+            literals.Add(route.Pattern.Parameters.Count == 0
+                ? new RouteMatch { Route = route, PathRoute = route, Index = routes.Count } : null);
             routes.Add(route);
+        }
+
+        internal RouteMatch MatchRequest(string method, string path)
+        {
+            if (!KScript.Pages.PageSite.IsPlainPath(path)) return null;
+            ReadOnlySpan<char> plain = path.AsSpan().Trim().Trim('/');
+            bool otherMethod = false;
+            for (int i = 0; i < routes.Count; i++)
+            {
+                Route route = routes[i];
+                if (!route.Pattern.MatchPlain(plain, out ScriptMap parameters)) continue;
+                if (route.Allows(method))
+                    return literals[i] ?? new RouteMatch { Route = route, PathRoute = route, Parameters = parameters, Index = i };
+                otherMethod = true;
+            }
+            // Collect allowed methods only on the OPTIONS / 405 path.
+            return otherMethod ? Match(method, path) : null;
         }
 
         public RouteMatch Match(string method, string path)
@@ -438,6 +495,7 @@ namespace KScript.Http
             if (found?.Route == null || from == null || from.routes.Count != routes.Count) return null;
             Route route = routes[found.Index];
             if (route.Pattern.Path != found.Route.Pattern.Path) return null;
+            if (found.Parameters == null) return literals[found.Index];
             return new RouteMatch { Route = route, Parameters = found.Parameters, PathRoute = route, Index = found.Index };
         }
 

@@ -55,7 +55,7 @@ namespace KScript.Http
 
         /// <summary>A test's handshake (@connect()): the route's middleware decide, as for a browser's.</summary>
         internal PageResult Handshake(ScriptMap request, RouteMatch found, RouteTable table) =>
-            HandleOnBigStackAsync(request, new MatchHint(found, table, "GET", Values.ToStr(request[RequestFields.Path.Name])), upgrading: true).GetAwaiter().GetResult();
+            WaitForResponse(HandleOnBigStackAsync(request, new MatchHint(found, table, "GET", Values.ToStr(request[RequestFields.Path.Name])), upgrading: true));
 
         /// <summary>Accepts the WebSocket, runs its open function, answers each message, and runs its close function.</summary>
         private async Task RunSocketAsync(HttpContext http, PageResult handshake, ScriptMap request, RouteMatch found, RouteTable table)

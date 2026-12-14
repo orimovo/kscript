@@ -102,6 +102,39 @@ public class TagDirectiveTests
     }
 
     [Fact]
+    public void SharedRowSlotsUseFreshEscapedValuesOnEveryRender()
+    {
+        var row = new PageRenderer.Row(new List<object>
+        {
+            "<li>", new PageRenderer.RowField("id", true), ": ", new PageRenderer.RowField("name", true),
+            new PageRenderer.RowField("missing", true), "</li>"
+        });
+        string[] names = ["name", "id"];
+        var items = Enumerable.Range(1, 100)
+            .Select(id => ScriptMap.WithSharedNames(names, ["<A & B>", (double)id])).ToArray();
+
+        string Render()
+        {
+            var writer = RowWriter.Take();
+            try
+            {
+                var sb = new System.Text.StringBuilder();
+                var slots = row.Slots;
+                foreach (var item in items) writer.Row(row, item, ref slots);
+                writer.FlushTo(sb);
+                return sb.ToString();
+            }
+            finally { RowWriter.Give(writer); }
+        }
+
+        string Expected(string last) => string.Concat(Enumerable.Range(1, 100)
+            .Select(id => $"<li>{id}: {(id == 100 ? last : "&lt;A &amp; B&gt;")}</li>"));
+        Assert.Equal(Expected("&lt;A &amp; B&gt;"), Render());
+        items[^1]["name"] = "\"new\" & 'live'";
+        Assert.Equal(Expected("&quot;new&quot; &amp; &#39;live&#39;"), Render());
+    }
+
+    [Fact]
     public void ARowCopiesTextsOfEveryLengthWhole()
     {
         var sb = new System.Text.StringBuilder();

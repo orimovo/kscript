@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -332,7 +333,10 @@ namespace KScript.Http
         /// <summary>
         /// Answers a request if a route matches it (or it is under an API prefix); returns null to let the pages answer.
         /// </summary>
-        public async Task<PageResult> HandleAsync(HttpRequest request)
+        public Task<PageResult> HandleAsync(HttpRequest request) => HandleRouteAsync(request).AsTask();
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        internal async ValueTask<PageResult> HandleRouteAsync(HttpRequest request)
         {
             string path = request.Path.Value ?? "/";
             if (path.StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
@@ -357,11 +361,11 @@ namespace KScript.Http
 
             bool live = PageServer.IsLiveRequest(request);
             string matchedMethod = live ? "GET" : request.Method;
-            RouteMatch found = table.Match(matchedMethod, path);
+            RouteMatch found = table.MatchRequest(matchedMethod, path);
             if (found == null && !IsApiPath(path)) return null;
             if (found?.Route?.Socket != null && !live) return await SocketHandshakeAsync(request, found, table, path);
 
-            var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit, Settings.BodyLimit);
+            var (map, error) = await PageServer.ReadRouteRequestAsync(request, live, Settings.UploadLimit, Settings.BodyLimit);
             // A body that could not be read (too large, cut short): API paths say so in JSON, like their other errors.
             if (error != null && error.Body.Length > 0 && IsApiPath(path))
                 return ToPage(HttpResponse.Json(new ScriptMap
@@ -370,13 +374,20 @@ namespace KScript.Http
                 }, error.Status), request.Method);
             if (error != null) return error;
             map[RouteRequestFields.Ip.Name] = ClientIp(request);
-            return await HandleOnBigStackAsync(map, new MatchHint(found, table, matchedMethod, path));
+            return await HandleOnBigStackAsync(map, new MatchHint(found, table, matchedMethod, path), fromServer: true);
         }
 
         /// <summary>The client's address: the connection's, or the one a trusted reverse proxy forwards (http.proxy).</summary>
-        internal string ClientIp(HttpRequest request) =>
-            ClientAddress.Of(request.HttpContext?.Connection?.RemoteIpAddress?.ToString(), h => request.Headers.TryGetValue(h, out var v) ? v.ToString() : null,
-                Settings.ProxyHeader, Settings.ProxySecretEnv == null ? null : System.Environment.GetEnvironmentVariable(Settings.ProxySecretEnv));
+        internal string ClientIp(HttpRequest request)
+        {
+            string peer = request.HttpContext?.Connection?.RemoteIpAddress?.ToString();
+            if (Settings.ProxySecretEnv is not string variable) return peer ?? "127.0.0.1";
+            return Forwarded(peer, request, Settings.ProxyHeader, System.Environment.GetEnvironmentVariable(variable));
+
+            // Only allocate a header reader for an app configured to trust a proxy.
+            static string Forwarded(string peer, HttpRequest request, string header, string secret) =>
+                ClientAddress.Of(peer, h => request.Headers.TryGetValue(h, out var v) ? v.ToString() : null, header, secret);
+        }
 
         /// <summary>A page of the site drawn for the OpenID provider (its logout or error page), with the provider's values as variables.</summary>
         internal PageResult RenderProviderPage(string file, ScriptMap request, ScriptMap values)
@@ -433,24 +444,51 @@ namespace KScript.Http
         /// Answers a request given as the <c>$request</c> map (method, path, query, form, headers, cookies, body).
         /// Returns null when no route matches and the path isn't under an API prefix.
         /// </summary>
-        public PageResult Handle(ScriptMap request) => HandleOnBigStackAsync(request).GetAwaiter().GetResult();
+        public PageResult Handle(ScriptMap request) => WaitForResponse(HandleOnBigStackAsync(request));
+
+        // Pooled ValueTasks cannot block in GetResult. Only adapt an unfinished operation.
+        private static PageResult WaitForResponse(ValueTask<PageResult> pending) =>
+            pending.IsCompleted ? pending.GetAwaiter().GetResult() : pending.AsTask().GetAwaiter().GetResult();
 
         /// <summary>
         /// As <see cref="Handle"/>, without holding the caller's thread while a big-stack thread answers: the server's
         /// thread pool keeps taking requests.
         /// </summary>
-        private async Task<PageResult> HandleOnBigStackAsync(ScriptMap request, MatchHint hint = default, bool upgrading = false)
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private async ValueTask<PageResult> HandleOnBigStackAsync(ScriptMap request, MatchHint hint = default, bool upgrading = false, bool fromServer = false)
         {
-            Complete(request);
-            if (Values.ToStr(request["path"]).StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
-                return PasskeyEndpoints.Handle(this, request);
-            if (ProviderEndpoints.Handles(this, Values.ToStr(request["path"])))
-                return ProviderEndpoints.Handle(this, request);
-            PageResult result = null;
-            await BigStacks.RunAsync(() => result = HandleHere(request, hint, upgrading));
+            // BuildRequestAsync already supplied every field and a fresh parameters map.
+            if (fromServer) Normalize(request);
+            else Complete(request);
+            string path = Values.ToStr(request["path"]);
+            // HandleAsync already checked these endpoints before reading the body.
+            if (!fromServer || path != hint.Path)
+            {
+                if (path.StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
+                    return PasskeyEndpoints.Handle(this, request);
+                if (ProviderEndpoints.Handles(this, path))
+                    return ProviderEndpoints.Handle(this, request);
+            }
+            PageResult result;
+            bool slot = fromServer && await WorkerSlots.WaitAsync(WorkerWaitMs, RequestDeadline.TokenOr(default));
+            try
+            {
+                result = BigStacks.PoolStacksBig ? await HandleHere(request, hint, upgrading, allowAsync: fromServer)
+                    : await OnDedicatedStack(request, hint, upgrading);
+            }
+            finally
+            {
+                if (slot) WorkerSlots.Release();
+            }
             // The session (KScript.Auth) is saved once the request is answered, and its cookie sent.
-            List<string> cookies = RequestHooks.Finish(request);
-            if (cookies.Count > 0) result?.Cookies.AddRange(cookies);
+            if (RequestHooks.FinishIfAny(request) is { Count: > 0 } cookies) result?.Cookies.AddRange(cookies);
+            return result;
+        }
+
+        private async Task<PageResult> OnDedicatedStack(ScriptMap request, MatchHint hint, bool upgrading)
+        {
+            PageResult result = null;
+            await BigStacks.RunAsync(() => result = HandleHere(request, hint, upgrading, allowAsync: false).GetAwaiter().GetResult());
             return result;
         }
 
@@ -467,14 +505,19 @@ namespace KScript.Http
             request.TryAdd(RequestFields.Url.Name, request[RequestFields.Path.Name]);
             // An empty map only for a field the server didn't fill (a test's or a tool's request).
             foreach (string field in MapFields)
-                if (!request.ContainsKey(field)) request[field] = new ScriptMap();
+                if (!request.ContainsKey(field)) request.SetDeferred(field, ScriptMap.EmptyMap);
             request.TryAdd(RequestFields.Body.Name, string.Empty);
             request.TryAdd(RouteRequestFields.Ip.Name, "127.0.0.1");
             // The route's parameters go in a map of their own (one the server made empty is used as it is).
             if (!(request.TryGetValue(RequestFields.Params.Name, out object made) && made is ScriptMap { Count: 0 } empty && empty.GetType() == typeof(ScriptMap)))
-                request[RequestFields.Params.Name] = new ScriptMap();
+                request.SetDeferred(RequestFields.Params.Name, ScriptMap.EmptyMap);
+            Normalize(request);
+        }
+
+        private void Normalize(ScriptMap request)
+        {
             request[RequestFields.Method.Name] = Values.ToStr(request[RequestFields.Method.Name]).ToUpperInvariant();
-            request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, Clock);
+            request[RouteRequestFields.HasValidSignature.Name] = Boxes.Of(SignedUrls.IsValid(request, Clock));
         }
 
         /// <summary>
@@ -509,12 +552,92 @@ namespace KScript.Http
         internal static int KeptWorkers = Math.Max(4, System.Environment.ProcessorCount * 2);
 
         /// <summary>How long a worker past <see cref="KeptWorkers"/> may stay idle before it is let go.</summary>
-        internal static long IdleWorkerMs = 30_000;
+        internal static long IdleWorkerMs = 3_000;
+
+        // Once enough requests are in flight to keep the CPUs busy, give a returning
+        // worker a chance before building another interpreter. The timeout lets slow
+        // handlers and requests back into this same server continue to make progress.
+        internal readonly WorkerGate WorkerSlots = new(Math.Clamp(System.Environment.ProcessorCount * 64, 64, 512));
+        internal const int WorkerWaitMs = 200;
+
+        // Keep the queue lock off the usual request path. At zero, enqueue and
+        // handoff use the same lock so a returning slot cannot miss a waiter.
+        internal sealed class WorkerGate(int capacity)
+        {
+            private int available = capacity;
+            private readonly LinkedList<TaskCompletionSource> waiting = new();
+            internal int CurrentCount => Volatile.Read(ref available);
+
+            private bool TryTake()
+            {
+                int count = CurrentCount;
+                while (count > 0)
+                {
+                    int seen = Interlocked.CompareExchange(ref available, count - 1, count);
+                    if (seen == count) return true;
+                    count = seen;
+                }
+                return false;
+            }
+
+            internal ValueTask<bool> WaitAsync(int milliseconds = Timeout.Infinite, CancellationToken stop = default)
+            {
+                stop.ThrowIfCancellationRequested();
+                if (TryTake()) return new(true);
+                lock (waiting)
+                {
+                    if (TryTake()) return new(true);
+                    var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    return WaitForSlot(waiting.AddLast(waiter), milliseconds, stop);
+                }
+            }
+
+            private async ValueTask<bool> WaitForSlot(LinkedListNode<TaskCompletionSource> node, int milliseconds, CancellationToken stop)
+            {
+                try
+                {
+                    await node.Value.Task.WaitAsync(TimeSpan.FromMilliseconds(milliseconds), stop).ConfigureAwait(false);
+                    return true;
+                }
+                catch (Exception error) when (error is TimeoutException or OperationCanceledException)
+                {
+                    lock (waiting)
+                    {
+                        // If release already took this node, pass its slot on.
+                        if (node.List == null) Release();
+                        else waiting.Remove(node);
+                    }
+                    if (error is OperationCanceledException) throw;
+                    return false;
+                }
+            }
+
+            internal void Release()
+            {
+                int count = CurrentCount;
+                while (count > 0)
+                {
+                    int seen = Interlocked.CompareExchange(ref available, count + 1, count);
+                    if (seen == count) return;
+                    count = seen;
+                }
+                lock (waiting)
+                {
+                    if (waiting.First is not { } first)
+                    {
+                        Interlocked.Increment(ref available);
+                        return;
+                    }
+                    waiting.RemoveFirst();
+                    first.Value.SetResult();
+                }
+            }
+        }
 
         private System.Threading.Timer workerTrim;
 
         /// <summary>
-        /// Where a thread keeps the worker it last used, for its next request. A request is answered on one thread, so
+        /// Where a thread keeps the worker it last used, for its next request. Suspended requests return to the shared pool. For synchronous handlers,
         /// under steady load each thread takes its own worker back and the shared bag and its count, which every core
         /// would otherwise write to on each request, are left alone.
         /// </summary>
@@ -525,12 +648,33 @@ namespace KScript.Http
 
         private readonly ThreadLocal<WorkerSlot> slots = new ThreadLocal<WorkerSlot>(() => new WorkerSlot(), trackAllValues: true);
 
+        // Suspended requests resume on different threads. Spread their handoffs
+        // across processors so unrelated completions need not update one slot.
+        // The number of cached workers remains bounded even on a large host.
+        // A second slot reduces overflow but can increase time spent searching for
+        // an idle interpreter. Keep the wider cache opt-in for host experiments.
+        private static readonly bool DoubleHandoff = UseDoubleHandoff();
+        private static bool UseDoubleHandoff() =>
+            AppContext.TryGetSwitch("KScript.Http.DoubleHandoff", out bool enabled) && enabled;
+        private readonly WorkerSlot[] handoffs = Enumerable.Range(0, (DoubleHandoff ? 2 : 1) * Math.Min(System.Environment.ProcessorCount, 8))
+            .Select(_ => new WorkerSlot()).ToArray();
+
+        private int HandoffIndex => DoubleHandoff
+            ? 2 * (Thread.GetCurrentProcessorId() % (handoffs.Length / 2))
+            : Thread.GetCurrentProcessorId() % handoffs.Length;
+
         /// <summary>A worker is done with a request and goes back for the next one.</summary>
-        private void ReturnWorker(Worker worker)
+        private void ReturnWorker(Worker worker, bool suspended = false)
         {
             worker.LastUsed = System.Environment.TickCount64;
             // Exchanged, not set: TrimWorkers may be taking it from another thread.
-            if (Interlocked.CompareExchange(ref slots.Value.Worker, worker, null) == null) return;
+            if (suspended)
+            {
+                int index = HandoffIndex;
+                if (Interlocked.CompareExchange(ref handoffs[index].Worker, worker, null) == null ||
+                    (DoubleHandoff && Interlocked.CompareExchange(ref handoffs[index + 1].Worker, worker, null) == null)) return;
+            }
+            else if (Interlocked.CompareExchange(ref slots.Value.Worker, worker, null) == null) return;
             workers.Add(worker);
             // Counted here: a ConcurrentBag counts by stopping every thread's list.
             if (Interlocked.Increment(ref idleWorkers) > KeptWorkers && workerTrim == null)
@@ -549,11 +693,15 @@ namespace KScript.Http
         {
             long now = System.Environment.TickCount64;
             var keep = new List<Worker>();
-            while (workers.TryTake(out Worker worker))
+            // Do not chase workers returning during a busy interval.
+            int remaining = Volatile.Read(ref idleWorkers);
+            while (remaining-- > 0 && workers.TryTake(out Worker worker))
             {
                 Interlocked.Decrement(ref idleWorkers);
                 keep.Add(worker);
             }
+            foreach (var slot in handoffs)
+                if (Interlocked.Exchange(ref slot.Worker, null) is Worker ready) keep.Add(ready);
             // The ones threads keep for themselves too, so a thread that answers no more requests doesn't keep one for good.
             foreach (WorkerSlot slot in slots.Values)
             {
@@ -578,7 +726,8 @@ namespace KScript.Http
         }
 
         /// <summary>How many idle workers are kept: for tests.</summary>
-        internal int IdleWorkers => workers.Count + slots.Values.Count(slot => Volatile.Read(ref slot.Worker) != null);
+        internal int IdleWorkers => workers.Count + handoffs.Count(slot => Volatile.Read(ref slot.Worker) != null)
+            + slots.Values.Count(slot => Volatile.Read(ref slot.Worker) != null);
 
         private readonly System.Collections.Concurrent.ConcurrentBag<Worker> workers = new System.Collections.Concurrent.ConcurrentBag<Worker>();
 
@@ -588,13 +737,23 @@ namespace KScript.Http
         /// <summary>A warm worker for the current route files: a kept one, or a new one that has just run them.</summary>
         private Worker TakeWorker()
         {
+            static Worker TakeHandoff(WorkerSlot slot, RouteTable table) =>
+                Volatile.Read(ref slot.Worker) != null && Interlocked.Exchange(ref slot.Worker, null) is Worker worker
+                    && worker.BuiltFor == table ? worker : null;
+
             RouteTable current = Table();
             if (Interlocked.Exchange(ref slots.Value.Worker, null) is Worker mine && mine.BuiltFor == current) return mine;
+            int index = HandoffIndex;
+            if (TakeHandoff(handoffs[index], current) is Worker first) return first;
+            if (DoubleHandoff && TakeHandoff(handoffs[index + 1], current) is Worker second) return second;
             while (workers.TryTake(out Worker kept))
             {
                 Interlocked.Decrement(ref idleWorkers);
                 if (kept.BuiltFor == current) return kept;
             }
+            // Reclaim idle workers from other processors before building one.
+            foreach (var slot in handoffs)
+                if (TakeHandoff(slot, current) is Worker other) return other;
             // Built like LoadRoutes, without the request: the route files run once for every request it will answer.
             var empty = new ScriptMap();
             Complete(empty);
@@ -636,14 +795,15 @@ namespace KScript.Http
                 Match != null && ReferenceEquals(Table, worker.BuiltFor) && Method == method && Path == path ? worker.Routes.Same(Match, Table) : null;
         }
 
-        private PageResult HandleHere(ScriptMap request, MatchHint hint = default, bool upgrading = false)
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private async ValueTask<PageResult> HandleHere(ScriptMap request, MatchHint hint, bool upgrading, bool allowAsync)
         {
             string method = (string)request["method"];
             string path = Values.ToStr(request["path"]);
             Worker worker = null;
             // A worker goes back for the next request only when this one ended as expected; after anything else a new
             // one runs the route files again, so nothing a failure left half done is seen twice.
-            bool keep = false;
+            bool keep = false, suspended = false;
             var ctx = new RequestContext(this, request) { Upgrading = upgrading };
             try
             {
@@ -655,7 +815,7 @@ namespace KScript.Http
                 Interpreter interpreter = worker.Interpreter;
                 keep = true;
 
-                RouteMatch match = hint.For(worker, method, path) ?? ctx.Table.Match(method, path);
+                RouteMatch match = hint.For(worker, method, path) ?? ctx.Table.MatchRequest(method, path);
                 if (match == null)
                 {
                     return IsApiPath(path) ? ToPage(ctx.ErrorResponse(404, $"No route for {method} {path}."), method) : null;
@@ -665,33 +825,25 @@ namespace KScript.Http
 
                 Route route = match.Route ?? match.PathRoute;
                 ctx.Route = route;
-                foreach (var kv in match.Parameters) ((ScriptMap)request["params"])[kv.Key] = kv.Value;
+                if (match.Parameters != null) BindParameters(request, match.Parameters);
                 request[RouteRequestFields.Route.Name] = route.Name;
-                request[RequestFields.RouteInfo.Name] = RouteCatalog.RequestInfo(route);
+                request.SetDeferred(RequestFields.RouteInfo.Name, RouteCatalog.RequestTemplate(route));
 
-                Func<ScriptMap, object> answer;
-                if (match.Route != null)
+                // A direct controller has no next function or middleware closures to construct.
+                HttpResponse response;
+                if (match.Route != null && route.Middleware.Count == 0)
                 {
-                    answer = req => CallController(ctx, interpreter, route, req);
+                    var pending = CallController(ctx, interpreter, route, request, allowAsync);
+                    suspended = !pending.IsCompleted;
+                    response = ctx.Answer(await pending);
                 }
-                else if (method == "OPTIONS")
+                else if (match.Route != null && allowAsync && route.Middleware[0].Function is UserFunction)
                 {
-                    // A preflight or OPTIONS request to a path that has routes for other methods.
-                    answer = req =>
-                    {
-                        var r = new HttpResponse(204, string.Empty, null);
-                        r.Headers["Allow"] = string.Join(", ", match.Allowed.Append("OPTIONS"));
-                        return r;
-                    };
+                    var pending = PipelineAsync(ctx, interpreter, route, 0, request);
+                    suspended = !pending.IsCompleted;
+                    response = await pending;
                 }
-                else
-                {
-                    HttpResponse notAllowed = ctx.ErrorResponse(405, $"{path} answers {string.Join(", ", match.Allowed)}, not {method}.");
-                    notAllowed.Headers["Allow"] = string.Join(", ", match.Allowed);
-                    return ToPage(notAllowed, method);
-                }
-
-                HttpResponse response = Pipeline(ctx, interpreter, route.Middleware, 0, request, answer);
+                else response = Dispatch(ctx, interpreter, match, route, request, method, path);
                 return ToPage(response, method);
             }
             catch (HttpAbortSignal abort)
@@ -731,7 +883,7 @@ namespace KScript.Http
                 if (worker != null && keep && RequestDeadline.Current?.MemoryExceeded != true)
                 {
                     worker.PageRuntime = ctx.TakePageRuntime();
-                    ReturnWorker(worker);
+                    ReturnWorker(worker, suspended);
                 }
             }
         }
@@ -794,8 +946,7 @@ namespace KScript.Http
             bad = null;
             object json = null;
             string body = Values.ToStr(request.TryGetValue("body", out object b) ? b : string.Empty);
-            string type = request["headers"] is ScriptMap h && h.TryGetValue("content-type", out object t) ? Values.ToStr(t) : string.Empty;
-            if (type.Length > 0 && type.Contains("json", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(body))
+            if (!string.IsNullOrEmpty(body) && HasJsonContentType(request) && !string.IsNullOrWhiteSpace(body))
             {
                 try
                 {
@@ -808,12 +959,159 @@ namespace KScript.Http
                 }
             }
             request[RouteRequestFields.Json.Name] = json;
-            var input = new ScriptMap(StringComparer.Ordinal);
-            if (request["query"] is ScriptMap query) foreach (var kv in query) input[kv.Key] = kv.Value;
-            if (request["form"] is ScriptMap form) foreach (var kv in form) input[kv.Key] = kv.Value;
-            if (json is ScriptMap fields) foreach (var kv in fields) input[kv.Key] = kv.Value;
-            request[RouteRequestFields.Input.Name] = input;
+            var query = request.ReadUnlessEmptyMap("query") as ScriptMap;
+            var form = request.ReadUnlessEmptyMap("form") as ScriptMap;
+            var fields = json as ScriptMap;
+            int size = (query?.Count ?? 0) + (form?.Count ?? 0) + (fields?.Count ?? 0);
+            if (size == 0)
+            {
+                request.SetDeferred(RouteRequestFields.Input.Name, ScriptMap.EmptyMap);
+                return true;
+            }
+            request.SetDeferred(RouteRequestFields.Input.Name, new InputSnapshot(query, form, fields, size));
             return true;
+        }
+
+        internal static void BindParameters(ScriptMap request, ScriptMap captures)
+        {
+            // Parameterised matches own their captures. Only literal matches are cached.
+            // Preserve the identity of a map already observed by the caller.
+            string key = RequestFields.Params.Name;
+            object existing = request.ReadUnlessEmptyMap(key, ScriptMap.EmptyMap);
+            if (ReferenceEquals(existing, ScriptMap.EmptyMap))
+                request[key] = captures;
+            else
+                foreach (var pair in captures) ((ScriptMap)existing)[pair.Key] = pair.Value;
+        }
+
+        private static bool HasJsonContentType(ScriptMap request)
+        {
+            object type = request.MemberReceiver("headers") switch
+            {
+                ScriptMap.DeferredMap pending => pending.ReadField("content-type"),
+                ScriptMap map when map.TryGetValue("content-type", out var found) => found,
+                _ => null,
+            };
+            return type != null && Values.ToStr(type).Contains("json", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Snapshot the original top-level pairs before middleware can change
+        // them. Nested values remain shared, as with the eager shallow merge.
+        private sealed class InputSnapshot : ScriptMap.DeferredMap
+        {
+            private readonly KeyValuePair<string, object>[] pairs;
+
+            internal InputSnapshot(ScriptMap query, ScriptMap form, ScriptMap fields, int size)
+            {
+                pairs = new KeyValuePair<string, object>[size];
+                int at = 0;
+                if (query != null) foreach (var pair in query) pairs[at++] = pair;
+                if (form != null) foreach (var pair in form) pairs[at++] = pair;
+                if (fields != null) foreach (var pair in fields) pairs[at++] = pair;
+            }
+
+            internal override object ReadField(string name)
+            {
+                for (int i = pairs.Length - 1; i >= 0; i--)
+                    if (pairs[i].Key == name) return pairs[i].Value;
+                return null;
+            }
+
+            internal override ScriptMap Materialize()
+            {
+                var input = new ScriptMap(pairs.Length);
+                foreach (var pair in pairs) input[pair.Key] = pair.Value;
+                return input;
+            }
+        }
+
+        private HttpResponse Dispatch(RequestContext ctx, Interpreter interpreter, RouteMatch match, Route route,
+            ScriptMap request, string method, string path)
+        {
+            Func<ScriptMap, object> answer;
+            if (match.Route != null)
+            {
+                // A script can invoke next synchronously, even repeatedly. Stay on its stack.
+                answer = req => CallController(ctx, interpreter, route, req, allowAsync: false).GetAwaiter().GetResult();
+            }
+            else if (method == "OPTIONS")
+            {
+                // A preflight or OPTIONS request to a path that has routes for other methods.
+                answer = req =>
+                {
+                    var r = new HttpResponse(204, string.Empty, null);
+                    r.Headers["Allow"] = string.Join(", ", match.Allowed.Append("OPTIONS"));
+                    return r;
+                };
+            }
+            else
+            {
+                HttpResponse notAllowed = ctx.ErrorResponse(405, $"{path} answers {string.Join(", ", match.Allowed)}, not {method}.");
+                notAllowed.Headers["Allow"] = string.Join(", ", match.Allowed);
+                return notAllowed;
+            }
+            return Pipeline(ctx, interpreter, route.Middleware, 0, request, answer);
+        }
+
+        // Only a tail call to next can carry an asynchronous controller result.
+        // At the first wrapper that can inspect or repeat next, run the remaining
+        // chain on its stack exactly as for a synchronous request.
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        internal async ValueTask<HttpResponse> PipelineAsync(RequestContext ctx, Interpreter interpreter, Route route,
+            int index, ScriptMap request)
+        {
+            try
+            {
+                if (index == route.Middleware.Count)
+                    return ctx.Answer(await CallController(ctx, interpreter, route, request, allowAsync: true));
+
+                MiddlewareRef middleware = route.Middleware[index];
+                var next = new RequestContinuation(this, ctx, interpreter, route, index + 1, request);
+                if (middleware.Function is UserFunction fn)
+                {
+                    object[] args = [request, next];
+                    if (fn.NextPlan(interpreter, args) is { } plan)
+                        return MiddlewareResponse(middleware, await fn.RunRequest(interpreter, args, plan));
+                }
+                return Pipeline(ctx, interpreter, route.Middleware, index, request, next.Answer);
+            }
+            catch (HttpAbortSignal abort) { return abort.Response; }
+        }
+
+        // One request-owned callable replaces the captured closure and its
+        // delegates. Only the synchronous fallback needs an answer delegate.
+        private sealed class RequestContinuation(HttpApp app, RequestContext ctx, Interpreter interpreter,
+            Route route, int index, ScriptMap request) : IRequestForward
+        {
+            public string Name => "next";
+            public override string ToString() => "@next";
+
+            internal object Answer(ScriptMap req) =>
+                CallController(ctx, interpreter, route, req, allowAsync: false).GetAwaiter().GetResult();
+
+            public object Call(CallContext call)
+            {
+                var result = app.Pipeline(ctx, interpreter, route.Middleware, index, call.Arg(0) as ScriptMap ?? request, Answer);
+                Ownership.AfterCall(call);
+                return result;
+            }
+
+            [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+            public async ValueTask<object> ForwardAsync(object argument)
+            {
+                ScriptMap forwarded = argument as ScriptMap ?? request;
+                if (index < route.Middleware.Count)
+                    return await app.PipelineAsync(ctx, interpreter, route, index, forwarded);
+                try { return ctx.Answer(await CallController(ctx, interpreter, route, forwarded, allowAsync: true)); }
+                catch (HttpAbortSignal abort) { return abort.Response; }
+            }
+        }
+
+        private static HttpResponse MiddlewareResponse(MiddlewareRef middleware, object result)
+        {
+            if (result == null)
+                throw new KScriptException($"The middleware {middleware.Name} returned nothing. Return $next($request) to carry on, or a response to stop here.", ErrorTypes.Http);
+            return HttpResponse.From(result);
         }
 
         /// <summary>Runs middleware <paramref name="index"/> and the rest after it; the last step answers the request.</summary>
@@ -824,10 +1122,7 @@ namespace KScript.Http
             {
                 if (index == chain.Count)
                 {
-                    HttpResponse answered = HttpResponse.From(answer(request));
-                    if (ctx.HasResponseHeaders)
-                        foreach (var h in ctx.ResponseHeaders) answered.Headers.TryAdd(h.Key, h.Value);
-                    return answered;
+                    return ctx.Answer(answer(request));
                 }
 
                 MiddlewareRef middleware = chain[index];
@@ -836,10 +1131,7 @@ namespace KScript.Http
                 if (middleware.Function == null) return BuiltInMiddleware.Run(middleware, ctx, request, () => Next(request));
 
                 var next = new NativeFunction("next", call => Next(call.Count > 0 ? call.Arg(0) as ScriptMap : null));
-                object result = interpreter.Call(middleware.Function, new object[] { request, next });
-                if (result == null)
-                    throw new KScriptException($"The middleware {middleware.Name} returned nothing. Return $next($request) to carry on, or a response to stop here.", ErrorTypes.Http);
-                return HttpResponse.From(result);
+                return MiddlewareResponse(middleware, interpreter.Call(middleware.Function, [request, next]));
             }
             catch (HttpAbortSignal abort)
             {
@@ -908,22 +1200,120 @@ namespace KScript.Http
             _ => request["cookies"],
         };
 
-        private static object CallController(RequestContext ctx, Interpreter interpreter, Route route, ScriptMap request)
+        // Cache indexes and names only. A scope can escape via a closure, so
+        // its value array must always belong to that invocation.
+        internal sealed class InlineBindings
         {
-            var parameters = (ScriptMap)request["params"];
+            private readonly string[] names;
+            private readonly int[] sources;
+            private readonly string[] pathNames;
+
+            internal InlineBindings(Route route, ScriptMap parameters)
+            {
+                bool[] used = NamesIn(route.Inline);
+                pathNames = parameters.Keys.ToArray();
+                var keys = new List<string>();
+                var indexes = new List<int>();
+                for (int i = 0; i < used.Length; i++)
+                    if (used[i])
+                    {
+                        keys.Add(ControllerNames[i]);
+                        indexes.Add(i);
+                    }
+                foreach (var key in pathNames)
+                {
+                    int at = keys.IndexOf(key);
+                    if (at >= 0) indexes[at] = -1;
+                    else
+                    {
+                        keys.Add(key);
+                        indexes.Add(-1);
+                    }
+                }
+                names = keys.ToArray();
+                sources = indexes.ToArray();
+            }
+
+            internal bool Fits(ScriptMap parameters)
+            {
+                if (parameters.Count != pathNames.Length) return false;
+                int i = 0;
+                foreach (var pair in parameters)
+                    if (pair.Key != pathNames[i++]) return false;
+                return true;
+            }
+
+            internal void Bind(Scope scope, ScriptMap request, ScriptMap parameters)
+            {
+                if (names.Length == 0) return;
+                var values = new object[names.Length];
+                for (int i = 0; i < values.Length; i++)
+                    values[i] = sources[i] < 0 ? parameters[names[i]] : ControllerValue(request, sources[i]);
+                scope.DeclareFresh(names, values);
+            }
+        }
+
+        // Only for internal lookups. Views and scripts always receive the request's own map.
+        private static readonly ScriptMap NoParameters = new ScriptMap();
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private static async ValueTask<object> CallController(RequestContext ctx, Interpreter interpreter, Route route, ScriptMap request, bool allowAsync)
+        {
+            var parameters = (ScriptMap)request.ReadUnlessEmptyMap("params", NoParameters);
             if (route.Socket != null) return ctx.Upgrading ? SocketAccepted : ctx.App.UpgradeRequired(ctx);
-            if (route.View != null) return ctx.RenderView(route.View, parameters);
+            if (route.View != null) return ctx.RenderView(route.View, (ScriptMap)request["params"]);
             if (route.RedirectTo != null) return HttpPackage.Redirect(route.RedirectTo, route.RedirectStatus);
 
             if (route.Inline != null)
             {
-                // What a route's code can name: the request's parts it mentions, then the path's parameters (which win a
-                // clash). A part the code never mentions isn't looked up.
-                return InvokeInline(interpreter, route, request, parameters);
+                var plan = route.Bindings ??= new InlineBindings(route, parameters);
+                // Middleware may have replaced the parameters or changed their keys.
+                if (!plan.Fits(parameters)) plan = new InlineBindings(route, parameters);
+                Scope scope = route.Scope.Child();
+                plan.Bind(scope, request, parameters);
+                try
+                {
+                    var body = route.Inline.Children;
+                    ControlSignal signal;
+                    if (allowAsync && interpreter.PlanFor(body, route.Module) is { } execution)
+                    {
+                        // Direct returns need no ReturnSignal, even when the value is null.
+                        var result = await execution.RunBody(scope);
+                        if (result.Returned) return result.Value;
+                        signal = result.Signal;
+                    }
+                    else signal = interpreter.ExecuteNodesSignalled(body, scope, route.Module);
+                    if (signal is ReturnSignal returned) return returned.Value;
+                    if (signal != null) throw signal;
+                }
+                catch (ReturnSignal r)
+                {
+                    return r.Value;
+                }
+                return null;
             }
 
             // The controller's parameters that name a path parameter (which wins a clash) or a part of the request, in
             // its order. Only those are read: most controllers name one or two, or none.
+            // A plain positional call can bind directly from the captured path or an untyped request field.
+            // Conversion failures and record lookup still use the diagnostic path below.
+            if (route.Controller is UserFunction single && single.Parameters.Count <= 1 &&
+                route.Can == null && interpreter.Options.Debugger == null)
+            {
+                object[] args = Array.Empty<object>();
+                if (single.Parameters.Count == 1)
+                {
+                    Parameter parameter = single.Parameters[0];
+                    object value = null;
+                    if (parameters.TryGetValue(parameter.Name, out object raw))
+                        value = parameter.Type == null ? raw : Shapes.PlainRequestId(raw, TypeRef.Parse(parameter.Type), single.Module);
+                    else if (parameter.Type == null && Array.IndexOf(ControllerNames, parameter.Name) is int at and >= 0)
+                        value = ControllerValue(request, at);
+                    args = value == null ? null : [value];
+                }
+                if (args != null && single.CanCallPlain(args))
+                    return allowAsync ? await interpreter.CallPlainAsync(single, args) : interpreter.CallPlain(single, args);
+            }
             ScriptMap named = null;
             if (route.Controller is UserFunction or Lambda)
             {
@@ -941,49 +1331,9 @@ namespace KScript.Http
             }
             if (route.Controller is UserFunction typed) CheckTypedParameters(ctx, interpreter, typed, named, parameters);
             CheckCan(ctx, interpreter, route, parameters);
-            if (named != null && route.Controller is UserFunction whole && PlainArguments(whole, named) is object[] inOrder && interpreter.Options.Debugger == null && whole.TakesPlain(inOrder))
-                return interpreter.CallPlain(whole, inOrder);
+            if (named != null && route.Controller is UserFunction whole && PlainArguments(whole, named) is object[] inOrder && interpreter.Options.Debugger == null && whole.CanCallPlain(inOrder))
+                return allowAsync ? await interpreter.CallPlainAsync(whole, inOrder) : interpreter.CallPlain(whole, inOrder);
             return named == null ? interpreter.Call(route.Controller, new object[] { request }) : interpreter.Call(route.Controller, Array.Empty<object>(), named);
-        }
-
-        private static object InvokeInline(Interpreter interpreter, Route route, ScriptMap request, ScriptMap parameters)
-        {
-            bool[] used = route.InlineNames ??= NamesIn(route.Inline);
-            var names = new string[ControllerNames.Length + parameters.Count];
-            var values = new object[names.Length];
-            int count = 0;
-            for (int i = 0; i < ControllerNames.Length; i++)
-            {
-                if (!used[i]) continue;
-                names[count] = ControllerNames[i];
-                values[count++] = ControllerValue(request, i);
-            }
-            foreach (var kv in parameters)
-            {
-                int at = Array.IndexOf(names, kv.Key, 0, count);
-                if (at < 0) names[at = count++] = kv.Key;
-                values[at] = kv.Value;
-            }
-            if (count < names.Length)
-            {
-                Array.Resize(ref names, count);
-                Array.Resize(ref values, count);
-            }
-
-            Scope scope = route.Scope.Child();
-            scope.DeclareFresh(names, values);
-            try
-            {
-                // A return is handed back rather than thrown, which costs far more than the route's own work.
-                ControlSignal signal = interpreter.ExecuteNodesSignalled(route.Inline.Children, scope, route.Module);
-                if (signal is ReturnSignal returned) return returned.Value;
-                if (signal != null) throw signal;
-            }
-            catch (ReturnSignal r)
-            {
-                return r.Value;
-            }
-            return null;
         }
 
         /// <summary>

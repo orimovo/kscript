@@ -218,6 +218,62 @@ public sealed class WebHardeningTests : IDisposable
         return context.Request;
     }
 
+    private sealed class ShortReads(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default) =>
+            base.ReadAsync(buffer[..Math.Min(3, buffer.Length)], token);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8189)]
+    [InlineData(8192)]
+    public async Task Split_body_reads_preserve_utf8_and_enforce_the_byte_limit(int prefix)
+    {
+        string text = new string('a', prefix) + "é🌍";
+        byte[] body = System.Text.Encoding.UTF8.GetBytes(text);
+        var request = Post("/", "text/plain", body, withLength: false);
+        request.Body = new ShortReads(body);
+        var (map, error) = await PageServer.ReadPageRequestAsync(request, false, bodyLimit: body.Length);
+        Assert.Null(error);
+        Assert.Equal(text, map["body"]);
+        request.Body = new ShortReads(body);
+        Assert.Equal(413, (await PageServer.ReadPageRequestAsync(request, false, bodyLimit: body.Length - 1)).Error.Status);
+    }
+
+    [Fact]
+    public async Task Short_bodies_keep_encoding_detection()
+    {
+        foreach (var encoding in new[] { System.Text.Encoding.UTF8, System.Text.Encoding.Unicode,
+            System.Text.Encoding.BigEndianUnicode, System.Text.Encoding.UTF32 })
+        {
+            byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes("Å東")];
+            var request = Post("/", "text/plain", bytes);
+            request.Body = new ShortReads(bytes);
+            var (map, error) = await PageServer.ReadPageRequestAsync(request, false);
+            Assert.Null(error);
+            Assert.Equal("Å東", map["body"]);
+        }
+    }
+
+    [Theory]
+    [InlineData(128)]
+    [InlineData(16384)]
+    [InlineData(16385)]
+    public async Task Text_writer_sets_byte_length_and_never_repeats_an_ascii_prefix(int length)
+    {
+        string prefix = new string('x', length - 1);
+        foreach (string text in new[] { prefix + "z", prefix + "é", prefix + "🌍" })
+        {
+            var response = new Microsoft.AspNetCore.Http.DefaultHttpContext().Response;
+            using var output = new MemoryStream();
+            response.Body = output;
+            await PageServer.WriteTextAsync(response, text);
+            Assert.Equal(output.Length, response.ContentLength);
+            Assert.Equal(text, System.Text.Encoding.UTF8.GetString(output.ToArray()));
+        }
+    }
+
     [Theory]
     [InlineData("text/plain", true)]
     [InlineData("text/plain", false)]
