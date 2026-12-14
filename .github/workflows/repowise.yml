@@ -60,7 +60,9 @@ jobs:
         id: tests
         continue-on-error: true
         env:
-          KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
+          # Coverlet adds work to each request. Record timings here and enforce the per-test and
+          # editor request budgets in CI's uninstrumented Linux run.
+          KSCRIPT_TEST_COVERAGE: '1'
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
         run: >-
           .github/scripts/run-tests.sh KScript.sln --no-build --configuration Release

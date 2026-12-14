@@ -33,6 +33,9 @@ namespace KScript.Language.Tests.Editor
         /// </summary>
         internal const int SlowestMs = 500;
 
+        // Coverlet instruments the code being timed. Keep the crawl's correctness checks in that run.
+        internal static readonly bool CheckTiming = Environment.GetEnvironmentVariable("KSCRIPT_TEST_COVERAGE") != "1";
+
         /// <summary>
         /// How long an editor request takes, in <see cref="Stopwatch"/> ticks, given the first timing of it. A request
         /// over <see cref="SlowestMs"/> is timed twice more and the quickest counts: a garbage collection, or a busy CI
@@ -41,6 +44,7 @@ namespace KScript.Language.Tests.Editor
         /// </summary>
         internal static long QuickestTicks(long first, string text, Action<string> request)
         {
+            if (!CheckTiming) return first;
             long quickest = first;
             long limit = SlowestMs * Stopwatch.Frequency / 1000;
             for (int retry = 1; retry <= 2 && quickest > limit; retry++)
@@ -246,7 +250,8 @@ namespace KScript.Language.Tests.Editor
                 }
             }
             Assert.True(crawl.Problems.Count == 0, $"{file} (part {part}): {crawl.Problems.Count} problem(s) in {crawl.Requests} requests\n" + string.Join("\n", crawl.Problems.Distinct().Take(60)));
-            Assert.True(crawl.SlowestMs < SlowestMs, $"{file}: the slowest request took {crawl.SlowestMs:0} ms, over {SlowestMs} ms: {crawl.Slowest}");
+            if (CheckTiming)
+                Assert.True(crawl.SlowestMs < SlowestMs, $"{file}: the slowest request took {crawl.SlowestMs:0} ms, over {SlowestMs} ms: {crawl.Slowest}");
         }
 
         /// <summary>The tokens after which a line can't end, when the next line doesn't carry it on.</summary>
@@ -390,6 +395,7 @@ namespace KScript.Language.Tests.Editor
                 }
             }
             Assert.True(problems.Count == 0, $"{file} (part {part}): {problems.Count} problem(s)\n" + string.Join("\n", problems.Take(40)));
+            if (!ProgramCrawlTests.CheckTiming) return;
             double ms = slowest * 1000.0 / Stopwatch.Frequency;
             Assert.True(ms < ProgramCrawlTests.SlowestMs, $"{file}: the slowest broken line took {ms:0} ms, over {ProgramCrawlTests.SlowestMs} ms: {slowestWhat}");
         }
