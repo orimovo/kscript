@@ -94,6 +94,9 @@ namespace KScript.Runtime
                 var scope = Expression.Parameter(typeof(Scope), "scope");
                 var pending = Expression.Variable(typeof(ValueTask<RequestResult>), "pending");
                 var exit = Expression.Label(pending.Type);
+                var completedSuccessfully = typeof(ValueTask<RequestResult>).GetProperty(nameof(ValueTask<RequestResult>.IsCompletedSuccessfully));
+                var result = typeof(ValueTask<RequestResult>).GetProperty(nameof(ValueTask<RequestResult>.Result));
+                var stops = typeof(RequestResult).GetProperty(nameof(RequestResult.Stops));
                 var code = new List<Expression>();
                 Func<ValueTask<RequestResult>, Scope, int, ValueTask<RequestResult>> resume = Resume;
                 for (int i = 0; i < steps.Length; i++)
@@ -105,14 +108,14 @@ namespace KScript.Runtime
                         break;
                     }
                     code.Add(Expression.Assign(pending, call));
-                    code.Add(Expression.IfThen(Expression.Not(Expression.Property(pending, nameof(ValueTask<RequestResult>.IsCompletedSuccessfully))),
+                    code.Add(Expression.IfThen(Expression.Not(Expression.Property(pending, completedSuccessfully)),
                         Expression.Return(exit, Expression.Call(Expression.Constant(this), resume.Method, pending, scope, Expression.Constant(i + 1)))));
                     // Consume a ValueTask once, including when backed by IValueTaskSource.
                     var signal = Expression.Variable(typeof(RequestResult), "signal");
                     Func<RequestResult, ValueTask<RequestResult>> completed = ValueTask.FromResult;
                     code.Add(Expression.Block([signal],
-                        Expression.Assign(signal, Expression.Property(pending, nameof(ValueTask<RequestResult>.Result))),
-                        Expression.IfThen(Expression.Property(signal, nameof(RequestResult.Stops)),
+                        Expression.Assign(signal, Expression.Property(pending, result)),
+                        Expression.IfThen(Expression.Property(signal, stops),
                             Expression.Return(exit, Expression.Call(completed.Method, signal)))));
                 }
                 return Expression.Lambda<RequestStep>(
