@@ -1,0 +1,37 @@
+# Sends the results of a `dotnet test --logger trx` run to Mergify Test Engine. The job needs `id-token: write`: it
+# reaches Mergify with its GitHub ID token, so there is no secret.
+name: Test Engine upload
+description: Convert the TRX files in a folder to JUnit XML and upload it to Mergify Test Engine.
+inputs:
+  results:
+    description: Folder the TRX files are in.
+    required: true
+  job-name:
+    description: The name Mergify files the tests under. One name for every shard of a suite.
+    required: true
+  outcome:
+    description: The test step's outcome, so that a runner that crashed with a clean report still counts as failed.
+    required: true
+runs:
+  using: composite
+  steps:
+    # A report that can't be written only warns: it never fails the job.
+    - shell: bash
+      env:
+        RESULTS: ${{ inputs.results }}
+      run: |
+        rm -f junit.xml
+        trx=()
+        while IFS= read -r file; do trx+=("$file"); done < <(find "$RESULTS" -name '*.trx' 2>/dev/null)
+        if [ ${#trx[@]} -eq 0 ]; then echo "::warning::No TRX files: nothing to send to Mergify Test Engine."; exit 0; fi
+        python=$(command -v python3 || command -v python)
+        "$python" .github/scripts/trx-to-junit.py junit.xml "${trx[@]}" || echo "::warning::No JUnit report for Mergify Test Engine"
+        # A filter can match nothing: there is nothing to send then.
+        if [ -f junit.xml ] && ! grep -q '<testcase' junit.xml; then rm junit.xml; fi
+    # A pull request from a fork gets no ID token.
+    - if: (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('junit.xml') != ''
+      uses: mergifyio/gha-mergify-ci@v42
+      with:
+        report_path: junit.xml
+        job_name: ${{ inputs.job-name }}
+        test_step_outcome: ${{ inputs.outcome }}

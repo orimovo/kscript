@@ -372,6 +372,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v5
 
@@ -388,7 +389,18 @@ jobs:
         run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - name: Check, format-check and test the samples and programs
+        id: samples
+        env:
+          KSCRIPT_JUNIT_DIR: ${{ github.workspace }}/test-results
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net11.0/KScript.dll"
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure()) && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('test-results/samples-*.xml') != ''
+        uses: mergifyio/gha-mergify-ci@v42
+        with:
+          report_path: test-results/samples-*.xml
+          job_name: samples (linux)
+          test_step_outcome: ${{ steps.samples.outcome }}
 
   # A pull request's own run: only the C# test classes its changes are likely to affect (.github/scripts/affected-tests.py
   # says which and why), so a pull request that breaks its own tests fails here, before it joins a batch. It is a
@@ -463,6 +475,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -485,6 +498,7 @@ jobs:
       # As the batch's Test (linux) runs them: the same time limit, failures only in the log, and a line every 20
       # seconds with how many tests have finished (.github/scripts/run-tests.sh).
       - name: Test (${{ needs.pick-tests.outputs.mode == 'all' && 'every test' || format('{0} classes', needs.pick-tests.outputs.classes) }}${{ matrix.shard != '1/1' && format(', shard {0}', matrix.shard) || '' }})
+        id: tests
         env:
           KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
@@ -493,6 +507,7 @@ jobs:
         run: >-
           .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net11.0/KScript.Language.Tests.dll
           KScript.Tests/bin/Release/net11.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          --logger trx --results-directory test-results
           ${FILTER:+--filter "$FILTER"} -- RunConfiguration.MaxCpuCount=0
 
       - name: List the tests over 500 ms
@@ -502,6 +517,14 @@ jobs:
       - name: List the failed tests
         if: failure()
         run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Affected tests (linux, ${{ matrix.shard }})"
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure())
+        uses: ./.github/actions/test-engine
+        with:
+          results: test-results
+          job-name: test (linux)
+          outcome: ${{ steps.tests.outcome }}
 
       # Each test's time, for .github/scripts/test-weights.py: the weights the shards are split by.
       - uses: actions/upload-artifact@v6
@@ -522,6 +545,7 @@ jobs:
     permissions:
       contents: read
       actions: write
+      id-token: write
     uses: ./.github/workflows/ci-train-own-build.yml
     with:
       full: ${{ needs.changes.outputs.full == 'true' }}
@@ -538,6 +562,7 @@ jobs:
     permissions:
       contents: read
       actions: write
+      id-token: write
     uses: ./.github/workflows/ci-train-linux.yml
     with:
       dotnet: ${{ needs.changes.outputs.dotnet == 'true' }}
