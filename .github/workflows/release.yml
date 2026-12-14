@@ -284,6 +284,13 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"; fi
           npm run package
 
+      # Node writes top-level tests straight under <testsuites>, and Test Engine needs a <testsuite>.
+      - name: Group the results into a suite
+        if: success() || failure()
+        shell: bash
+        run: |
+          [ ! -f "$GITHUB_WORKSPACE/junit.xml" ] || sed -i 's|<testsuites>|<testsuites><testsuite name="vscode">|; s|</testsuites>|</testsuite></testsuites>|' "$GITHUB_WORKSPACE/junit.xml"
+
       - name: Send the results to Mergify Test Engine
         if: (success() || failure()) && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('junit.xml') != ''
         uses: mergifyio/gha-mergify-ci@v42
