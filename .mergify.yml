@@ -16,6 +16,8 @@ queue_rules:
       - -draft
       - -conflict
       - label!=do-not-merge
+      # Cut release owns these PRs, including while a release waits.
+      - -body~=^<!-- direct-release -->
       - check-success=PR check
       # A `merge-last` pull request, and every release (release/... branch), waits until no other pull request is
       # open: merge-last.yml passes its `Merge last` status then.
