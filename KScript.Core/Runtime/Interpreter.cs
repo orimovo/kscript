@@ -1659,6 +1659,7 @@ namespace KScript.Runtime
         /// <summary>This thread's call depth for this interpreter.</summary>
         private CallDepth Depth()
         {
+            if (requestDepth?.Value is CallDepth current) return current;
             if (depthOwner == id) return depthBox;
             CallDepth box = callDepth.Value;
             depthBox = box;

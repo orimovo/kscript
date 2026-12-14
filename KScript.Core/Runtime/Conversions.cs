@@ -20,6 +20,13 @@ namespace KScript.Runtime
         string Described { get; }
     }
 
+    // A response can supply JSON without first materializing Text. False requests
+    // the usual text conversion, including its diagnostics. JSON null is a success.
+    internal interface IJsonSource : IConvertibleText
+    {
+        bool TryReadJson(out object value);
+    }
+
     public static class Conversions
     {
         /// <summary>The formats text can be read from.</summary>
@@ -108,12 +115,21 @@ namespace KScript.Runtime
 
         private static object Read(CallContext c, object value, string from, bool header, int asIndex)
         {
-            string text = TextOf(value) ?? throw c.Error($"Only text can be read as {from}, but this is {Values.Describe(value)}.", ErrorTypes.Type);
-            string described = (Values.Unwrap(value) as IConvertibleText)?.Described;
-            object data;
+            object unwrapped = Values.Unwrap(value);
+            var source = unwrapped as IConvertibleText;
+            if (from != "json" || source is not IJsonSource json || !json.TryReadJson(out object data))
+            {
+                string text = TextOf(unwrapped) ?? throw c.Error($"Only text can be read as {from}, but this is {Values.Describe(value)}.", ErrorTypes.Type);
+                data = ReadText(c, text, from, header, source);
+            }
+            return asIndex < 0 ? data : Shapes.MapAsArgument(c, data, asIndex, source?.Described ?? "The data");
+        }
+
+        private static object ReadText(CallContext c, string text, string from, bool header, IConvertibleText source)
+        {
             try
             {
-                data = from switch
+                return from switch
                 {
                     "json" => Values.ParseJson(text),
                     "yaml" => Yaml.Parse(text),
@@ -122,11 +138,10 @@ namespace KScript.Runtime
                     _ => FencedFile.Source(text),
                 };
             }
-            catch (KScriptException ex) when (described != null)
+            catch (KScriptException ex) when (source?.Described is string described)
             {
                 throw new KScriptException($"{described} isn't {Display(from)} ({ex.Message}).", ex.Type);
             }
-            return asIndex < 0 ? data : Shapes.MapAsArgument(c, data, asIndex, described ?? "The data");
         }
 
         private static object Write(CallContext c, object data, string to, int headersIndex, bool indented)
@@ -169,7 +184,7 @@ namespace KScript.Runtime
         private static object Native(string type, string text) => NativeTypeRegistry.Get(type).Parse(text).Value ?? text;
 
         /// <summary>The text a value holds: text itself, a native text value, a fenced block or an HTTP response's body.</summary>
-        private static string TextOf(object value) => Values.Unwrap(value) switch
+        private static string TextOf(object value) => value switch
         {
             string s => s,
             ISemanticText native => native.Text,

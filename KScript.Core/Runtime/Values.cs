@@ -103,7 +103,9 @@ namespace KScript.Runtime
         {
             try
             {
-                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text ?? string.Empty));
+                text ??= string.Empty;
+                Span<byte> bytes = text.Length <= 256 ? stackalloc byte[768] : new byte[Encoding.UTF8.GetByteCount(text)];
+                var reader = new Utf8JsonReader(bytes[..Encoding.UTF8.GetBytes(text, bytes)]);
                 if (!reader.Read()) return false;
                 reader.Skip();
                 return !reader.Read();
@@ -130,9 +132,11 @@ namespace KScript.Runtime
             value = null;
             try
             {
-                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text ?? string.Empty));
+                text ??= string.Empty;
+                Span<byte> bytes = text.Length <= 256 ? stackalloc byte[768] : new byte[Encoding.UTF8.GetByteCount(text)];
+                var reader = new Utf8JsonReader(bytes[..Encoding.UTF8.GetBytes(text, bytes)]);
                 if (!reader.Read()) return false;
-                value = ReadJson(ref reader, new JsonRead(), 0);
+                value = ReadJson(ref reader, text.Length);
                 if (reader.Read()) return false;
                 return true;
             }
@@ -147,26 +151,9 @@ namespace KScript.Runtime
         {
             text ??= string.Empty;
             if (PlainJsonReader.TryRead(text, out object plain)) return plain;
-            try
-            {
-                // Checking for comments on every token is costly. Only a slash can start one.
-                var options = new JsonReaderOptions
-                {
-                    AllowTrailingCommas = true,
-                    CommentHandling = text.Contains('/') ? JsonCommentHandling.Skip : JsonCommentHandling.Disallow,
-                };
-                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text), options);
-                reader.Read();
-                object value = ReadJson(ref reader, new JsonRead(), 0);
-                // Nothing but comments may follow the value.
-                reader.Read();
-                return value;
-            }
-            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
-            {
-                // Anything the reader refuses goes the way it always went, so the error (or a reading the document
-                // allows) is the document's.
-            }
+            Span<byte> bytes = text.Length <= 256 ? stackalloc byte[768] : new byte[Encoding.UTF8.GetByteCount(text)];
+            if (TryReadJson(bytes[..Encoding.UTF8.GetBytes(text, bytes)], out object result)) return result;
+            // Let the document parser decide borderline cases and supply the original error.
             try
             {
                 using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
@@ -176,6 +163,31 @@ namespace KScript.Runtime
             catch (Exception ex) when (ex is JsonException or InvalidOperationException)
             {
                 throw new KScriptException($"Not valid JSON: {ex.Message}", ErrorTypes.Json);
+            }
+        }
+
+        // Input must already be valid UTF-8. The caller falls back to text on failure.
+        internal static bool TryReadJson(ReadOnlySpan<byte> bytes, out object value)
+        {
+            try
+            {
+                // Checking for comments on every token is costly. Only a slash can start one.
+                var options = new JsonReaderOptions
+                {
+                    AllowTrailingCommas = true,
+                    CommentHandling = bytes.Contains((byte)'/') ? JsonCommentHandling.Skip : JsonCommentHandling.Disallow,
+                };
+                var reader = new Utf8JsonReader(bytes, options);
+                reader.Read();
+                value = ReadJson(ref reader, bytes.Length);
+                // Nothing but comments may follow the value.
+                reader.Read();
+                return true;
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+            {
+                value = null;
+                return false;
             }
         }
 
@@ -190,7 +202,7 @@ namespace KScript.Runtime
         /// </summary>
         private static string JsonString(ref Utf8JsonReader reader, string[] names)
         {
-            if (reader.ValueIsEscaped || reader.HasValueSequence) return reader.GetString();
+            if (names == null || reader.ValueIsEscaped || reader.HasValueSequence) return reader.GetString();
             ReadOnlySpan<byte> text = reader.ValueSpan;
             if (text.Length == 0) return string.Empty;
             if (text.Length > 24) return reader.GetString();
@@ -204,10 +216,12 @@ namespace KScript.Runtime
         }
 
         /// <summary>What one read keeps as it goes: the short strings it made (see JsonString), and the names of the last object at each depth (see ReadJson).</summary>
-        private sealed class JsonRead
+        private struct JsonRead(int length)
         {
-            public readonly string[] Names = new string[JsonNames];
-            public readonly string[][] Shapes = new string[MaxShapeDepth][];
+            // Small request bodies rarely repeat names. A root object has no sibling
+            // to reuse its shape, so allocate shape storage only for nested maps.
+            public readonly string[] Names = length > 256 ? new string[JsonNames] : null;
+            public string[][] Shapes = length > 256 ? new string[MaxShapeDepth][] : null;
             // A repeated short array (for example the tags on each record) can use exactly as many slots as its predecessor.
             public int LastArrayDepth = -1;
             public int LastArraySize;
@@ -216,7 +230,25 @@ namespace KScript.Runtime
         // Objects nested deeper than this are read without looking for names shared with the one before.
         private const int MaxShapeDepth = 16;
 
-        private static object ReadJson(ref Utf8JsonReader reader, JsonRead read, int depth)
+        // JWT parts are strict JSON. Do not inherit the script reader's comments
+        // or trailing comma options, and reject any data after the root object.
+        internal static object ReadStrictObject(ReadOnlySpan<byte> bytes)
+        {
+            var reader = new Utf8JsonReader(bytes);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return null;
+            object value = ReadJson(ref reader, bytes.Length);
+            if (reader.Read()) throw new JsonException();
+            return value;
+        }
+
+        private static object ReadJson(ref Utf8JsonReader reader, int length)
+        {
+            // Keep small JSON responses entirely free of heap-allocated parser state.
+            var read = new JsonRead(length);
+            return ReadJson(ref reader, ref read, 0);
+        }
+
+        private static object ReadJson(ref Utf8JsonReader reader, ref JsonRead read, int depth)
         {
             string[] names = read.Names;
             switch (reader.TokenType)
@@ -227,7 +259,7 @@ namespace KScript.Runtime
                     // the last one's at this depth, its values are kept by place and it shares the names array, as the
                     // maps a literal makes share theirs (see ScriptMap.WithSharedNames). A name out of turn reads the
                     // rest the usual way, as the indexer sets them, so a repeated name is still the last one's.
-                    string[] shape = depth < MaxShapeDepth ? read.Shapes[depth] : null;
+                    string[] shape = depth < MaxShapeDepth ? read.Shapes?[depth] : null;
                     object[] values = shape == null ? null : new object[shape.Length];
                     int n = 0;
                     ScriptMap map = null;
@@ -235,7 +267,7 @@ namespace KScript.Runtime
                     {
                         string name = JsonString(ref reader, names);
                         reader.Read();
-                        object value = ReadJson(ref reader, read, depth + 1);
+                        object value = ReadJson(ref reader, ref read, depth + 1);
                         if (map == null && values != null && n < shape.Length && string.Equals(shape[n], name))
                         {
                             values[n++] = value;
@@ -250,11 +282,11 @@ namespace KScript.Runtime
                         map = Started(shape, values, n);
                     }
                     // The names of this one, for the next object at this depth.
-                    if (depth < MaxShapeDepth && map.Count is > 0 and <= 32)
+                    if (depth is > 0 and < MaxShapeDepth && map.Count is > 0 and <= 32)
                     {
                         var kept = new string[map.Count];
                         for (int i = 0; i < kept.Length; i++) kept[i] = map.KeyAt(i);
-                        read.Shapes[depth] = kept;
+                        (read.Shapes ??= new string[MaxShapeDepth][])[depth] = kept;
                     }
                     return map;
                 }
@@ -264,7 +296,7 @@ namespace KScript.Runtime
                     var list = new List<object>(read.LastArrayDepth == depth ? read.LastArraySize : 4);
                     do
                     {
-                        list.Add(ReadJson(ref reader, read, depth + 1));
+                        list.Add(ReadJson(ref reader, ref read, depth + 1));
                     }
                     while (reader.Read() && reader.TokenType != JsonTokenType.EndArray);
                     read.LastArrayDepth = depth;
@@ -317,7 +349,7 @@ namespace KScript.Runtime
             switch (e.ValueKind)
             {
                 case JsonValueKind.Object:
-                    var map = new ScriptMap();
+                    var map = new ScriptMap(e.GetPropertyCount());
                     foreach (var p in e.EnumerateObject()) map[p.Name] = FromJson(p.Value);
                     return map;
                 case JsonValueKind.Array:
@@ -416,18 +448,25 @@ namespace KScript.Runtime
             }
 
             // Each literal or decoded row of the same shape uses the same immutable field names.
-            // Keep the punctuation and validated names for this list of rows only.
+            // Cache only the punctuation and validated keys for the lifetime of the shared layout.
             private sealed class RowKeys(string[] names, string[] prefixes, int width)
             {
                 public readonly string[] Names = names;
                 public readonly string[] Prefixes = prefixes;
                 public readonly int Width = width;
 
+                private static readonly ConditionalWeakTable<string[], RowKeys> layouts = new();
+
                 public static RowKeys For(List<object> list)
                 {
                     if (list.Count < 8 || list[0] is not ScriptMap first || list[1] is not ScriptMap next
                         || first is Record || next is Record || first.SharedNames is not { Length: > 0 and <= 32 } names || !ReferenceEquals(names, next.SharedNames)
                         || first.Count != names.Length || next.Count != names.Length) return null;
+                    return layouts.GetValue(names, static keys => Create(keys));
+                }
+
+                private static RowKeys Create(string[] names)
+                {
                     foreach (string name in names)
                         if (name.Length > 128 || !Plain(name)) return null;
                     int width = 2; // The opening and closing braces.

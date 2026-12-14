@@ -64,6 +64,7 @@ namespace KScript.Runtime
         public string Name => Info.Name;
         public CallableInfo Info { get; }
         public CommandHandler Handler { get; }
+        internal Func<CallContext, ValueTask<object>> AsyncHandler { get; set; }
         public KScriptPackage Package { get; }
     }
 

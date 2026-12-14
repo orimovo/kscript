@@ -747,6 +747,7 @@
 "9glmSKjegeZVfpi3VeXA8x":"Les champs que le logger ajoute à tout ce qu'il enregistre.",
 "9iyh3Xk8Q7DNfZx0BRfBmE":"list->product()",
 "9jK0GxUrrWwoMZ-AuWI8C1":"Indique comment le projet s'exécute à un endroit : sur cette machine ou dans un conteneur, comme script, site ou service, avec quels fournisseurs (serveurs web, bases de données, courrier) et quels paramètres. Son…",
+"9k6rjkOY9hzMOClojYy5F5":"Le HMAC du texte avec une clé secrète. Par défaut, le résultat est en hexadécimal avec SHA-256. Utilisez format: base64url pour obtenir du base64 compatible avec les URL sans remplissage. Comparez les signatures avec @secure_equals().",
 "9kApRMNkHG6tOIQiubMFU2":"Arguments pour les types les plus récents",
 "9na0XUinuzQlEXFyf4hAgz":"number->increment()",
 "9oD2-skPqYYUcVnmrvmgNz":"@cache()",

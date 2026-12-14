@@ -43,6 +43,8 @@ namespace KScript.Runtime
 
         public Scope Child() => new Scope(this);
 
+        internal void DeclareFreshSingle(string[] names, object value) => vars.FillSingle(names, value);
+
         public Scope Root
         {
             get

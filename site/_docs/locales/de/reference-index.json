@@ -765,6 +765,7 @@
 "m1CKHQAzmcVoDXmZELqaRx":"Wo Sitzungen, API-Tokens, Reset-Tokens und Passkey-Challenges liegen. Hat Vorrang vor http.auth.sessions in…",
 "m6wqKOq-RX3wIXVwZgu54p":"Fügt eine Kante von einem Knoten zum anderen hinzu und fügt dabei jeden neuen Knoten hinzu. value ist, was die Kante trägt…",
 "mMUOdGPVHaViw_xkyoIwnB":"Die Einstellungen, die die Provider einer Umgebung und -&gt;config() liefern, als JSON, die $config über…",
+"mNJQJVetsNDVdlN4GENXuU":"Der HMAC des Textes mit einem geheimen Schlüssel. Standardmäßig werden SHA-256 und Hexadezimaldarstellung verwendet.…",
 "mZatKTyeOC_x9z2FZUhclB":"Ein Cache-Speicher: memory (der Standard, wie $cache, außer cache.store in der Config nennt einen anderen), file, der…",
 "m_Ya8fqOpokvw7cr44mX1P":"Eine Datei, gelesen im Format, das ihre Endung angibt, so wie @read() sie liest (settings.json als JSON, notes.txt als text)…",
 "mn72uBKr6a4UZ5se66tBl1":"Die einzigen erlaubten Werte, jeweils ein Wert des Basistyps: [gb, ie] für ein Land, [1, 2, 3] für ein int. Verglichen…",
