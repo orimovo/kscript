@@ -7,6 +7,55 @@ namespace KScript.Tests;
 /// <summary>Packages: imports, and the Terminal, Math, IO, Markdown and Net packages.</summary>
 public class PackageTests
 {
+    [Theory]
+    [InlineData(128, 256)]
+    [InlineData(129, 257)]
+    public void HmacUsesTheWholeUtf8KeyAndPayload(int keyLength, int length)
+    {
+        string key = new string('東', keyLength);
+        string payload = new string('é', length);
+        var utf8 = System.Text.Encoding.UTF8;
+        byte[] expected = System.Security.Cryptography.HMACSHA256.HashData(utf8.GetBytes(key), utf8.GetBytes(payload));
+        Assert.Equal(Convert.ToHexStringLower(expected), Eval($"'{payload}'->hmac('{key}')"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(128)]
+    [InlineData(129)]
+    [InlineData(4096)]
+    public void SecureEqualsHandlesShortAndLongUtf8Inputs(int length)
+    {
+        string value = new string('東', length);
+        Assert.Equal("true", Eval($"@secure_equals('{value}', '{value}')"));
+        Assert.Equal("false", Eval($"@secure_equals('{value}', '{value}a')"));
+    }
+
+    [Fact]
+    public void SecureEqualsPreservesUtf8AndDistinguishesPaddingAtTheDigestBoundary()
+    {
+        string[] texts = ["", "\0", "a", "a\0", "\0a", "a\0b", "\uFFFD", "\uD800",
+            new('x', 63), new('x', 64), new('x', 65), new('é', 32), new('é', 33), new('東', 22)];
+        foreach (string left in texts)
+        foreach (string right in texts)
+        {
+            var utf8 = System.Text.Encoding.UTF8;
+            Assert.Equal(utf8.GetBytes(left).SequenceEqual(utf8.GetBytes(right)), CorePackage.SecureEquals(left, right));
+        }
+    }
+
+    [Theory]
+    [InlineData("sha1", "2f3902cd1626fa7fdfb67e93109f50412ad71531", "LzkCzRYm-n_ftn6TEJ9QQSrXFTE")]
+    [InlineData("sha256", "5d98b45c90a207fa998ce639fea6f02ecc8cc3f36fef81d694fb856b4d0a28ca", "XZi0XJCiB_qZjOY5_qbwLsyMw_Nv74HWlPuFa00KKMo")]
+    [InlineData("sha512", "185beceee65a5ed7e43f7cc98530bfab1b0d00679488a47225255d04594fd7f17ed6908e7a08df57ac14c9e56c2fdef83ee9adaf9df2ff9f61465898c5d78c00", "GFvs7uZaXtfkP3zJhTC_qxsNAGeUiKRyJSVdBFlP1_F-1pCOegjfV6wUyeVsL974Pumtr53y_59hRliYxdeMAA")]
+    public void HmacSupportsUnpaddedBase64UrlAndDefaultsToHex(string algorithm, string hex, string encoded)
+    {
+        Assert.Equal(hex, Eval($"'payload'->hmac('key', {algorithm})"));
+        Assert.Equal(encoded, Eval($"'payload'->hmac('key', {algorithm}, base64url)"));
+        if (algorithm == "sha256")
+            Assert.Equal(encoded, Eval("'payload'->hmac('key', format: base64url)"));
+    }
+
     [Fact]
     public void ConcurrentReadersShareTheSameCoreParameters()
     {

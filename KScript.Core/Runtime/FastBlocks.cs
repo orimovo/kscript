@@ -66,7 +66,7 @@ namespace KScript.Runtime
             {
                 // Read for every variable a compiled body names: a call for each cost more than the read.
                 [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-                get => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText or ScopeVariables.OwnedNumber ? ScopeVariables.Read(O) : O;
+                get => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText or ScopeVariables.OwnedNumber or SplitFields ? ScopeVariables.Read(O) : O;
             }
         }
 
@@ -931,6 +931,8 @@ namespace KScript.Runtime
             try
             {
                 if (!Declare(nodes, root)) return NotCompiled.Instance;
+                // Loop compilers can import raw cells. Keep their text values materialized.
+                if (region.Rejoined != null && HasLoop(nodes)) region.Rejoined = null;
                 var (borrowedCells, factCells) = BorrowedSlots(root, borrowed);
                 if (slotted)
                 {
@@ -1014,6 +1016,7 @@ namespace KScript.Runtime
             // the scope): the method tier, which keeps values in locals and reads them as it likes, would copy them each
             // time, so such a region stays in the first tier.
             public bool Appends;
+            public HashSet<string> Rejoined;
 
             // Something in the region is left to the interpreter, which may look in the scope by name.
             public bool Opaque;
@@ -1064,6 +1067,8 @@ namespace KScript.Runtime
             {
                 if (a.Target is not (VariableNode or IdentifierNode)) continue;
                 region.Assign(a.Name);
+                if (PrefixSource(a.Value, out _) is string list)
+                    (region.Rejoined ??= new(StringComparer.Ordinal)).Add(list);
                 if (a.Operator == "+=" && a.Value is ListNode or LiteralNode { Kind: LiteralKind.String }) region.Appends = true;
             }
         }
@@ -1233,7 +1238,7 @@ namespace KScript.Runtime
         private static bool HasEcho(MarkupElement e) => e.ChildElements.Any(c => c.Name == "echo" || HasEcho(c));
 
         // A return is plain unless it gives a component's template, style or source, which the interpreter builds.
-        private static bool PlainReturn(MarkupElement e)
+        internal static bool PlainReturn(MarkupElement e)
         {
             MarkupElement fn = e.Ancestors().FirstOrDefault(a => a.Name == "fn");
             DecodedText origin = e.GetAttribute("value")?.Value;
@@ -1270,7 +1275,6 @@ namespace KScript.Runtime
         {
             if (lex == null) return env.Scope;
             Scope scope = env.Scope.Child();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             var chain = new List<Lex>();
             for (Lex l = lex; l != null; l = l.Parent) chain.Add(l);
             // Outermost first, so an inner block's variable is declared over an outer one of the same name.
@@ -1474,7 +1478,13 @@ namespace KScript.Runtime
             bool plainTarget = target is VariableNode or IdentifierNode;
             bool mayDeclare = declareNew && op == "=" && plainTarget;
 
-            if (plainTarget && lex != null) return RegionAssignment(node, ctx, lex, value, declare, mayDeclare, binary);
+            if (plainTarget && lex != null)
+            {
+                if (stored == null && op == "=" && (declare || mayDeclare) && lex.Region.Rejoined != null
+                    && lex.Region.Borrowed == null && it.Options.Compile == Compilation.Regions)
+                    value = SplitAssignment(node, ctx, lex, value);
+                return RegionAssignment(node, ctx, lex, value, declare, mayDeclare, binary);
+            }
 
             if (plainTarget)
             {
@@ -1822,6 +1832,8 @@ namespace KScript.Runtime
                 env.Slots[own].O = v;
                 return;
             }
+            // An outer variable may be typed. Only the region keeps deferred values.
+            if (v is SplitFields or ScopeVariables.OwnedList) v = ScopeVariables.Read(v);
             if (node.Operator == "=")
             {
                 if (!scope.TryAssignPlain(name, v)) it.AssignValue(node, v, Materialize(env, lex), ctx, false);
@@ -2318,6 +2330,8 @@ namespace KScript.Runtime
 
         #region Expressions
 
+        internal Expr RequestExpression(ExprNode node, EvalContext ctx) => Compile(node, ctx, null);
+
         /// <summary>An expression, compiled where its meaning is plain, else evaluated by the interpreter.</summary>
         private Expr Compile(ExprNode node, EvalContext ctx, Lex lex, bool iterate = false, string pickConsumer = null)
         {
@@ -2393,14 +2407,28 @@ namespace KScript.Runtime
                 ? result : fallback(env);
         }
 
+        // As for MethodSite, adding methods or extensions invalidates the decision. A span
+        // of text cannot be classified without materializing it, so require both dispatches.
+        private int CoreStringBasis(Module module, string name) =>
+            it.PlainMethod("x", name, module) is { Package: CorePackage, Receiver: "string" } method
+                && method.Name == name && it.PlainMethod("1", name, module) == method ? module.Tables.MethodVersion : -1;
+
+        private static bool StillCore(Module module, int basis) =>
+            basis >= 0 && module.Tables.MethodVersion == basis && !Interpreter.HasExtensions(module);
+
         private Expr RangeStringsCall(MethodCallNode call, EvalContext ctx, Lex lex, Expr fallback)
         {
             if (call.Target is not VariableNode list || !RangeStrings.Call(call, out string separator, out string variable)) return null;
             int[] listSlots = lex?.Candidates(list.Name) ?? Array.Empty<int>();
+            int countBasis = call.Name == "count" && it.PlainMethod(SplitFields.Sample, "count", ctx.Module)
+                is { Package: CorePackage, Receiver: "list" } ? ctx.Module.Tables.MethodVersion : -1;
             int[] separatorSlots = variable == null ? null : lex?.Candidates(variable) ?? Array.Empty<int>();
             return env =>
             {
-                if (Stored(env, listSlots, list.Name) is ScopeVariables.OwnedList { Texts: { } range }
+                object stored = Stored(env, listSlots, list.Name);
+                if (call.Name == "count" && stored is ScopeVariables.OwnedList { Fields: not null }
+                    && Timing.Timings.Recorder == null && StillCore(ctx.Module, countBasis)) return Boxes.Of(3d);
+                if (stored is ScopeVariables.OwnedList { Texts: { } range }
                     && range.TryCall(it, call, ctx, variable == null ? separator : Stored(env, separatorSlots, variable), 0, out object result))
                     return result;
                 return fallback(env);
@@ -2456,7 +2484,7 @@ namespace KScript.Runtime
                 Type = target.GetType();
                 NumberText = numberText;
                 Apart = apart;
-                Basis = module.Methods.Count;
+                Basis = module.Tables.MethodVersion;
                 Method = method;
             }
 
@@ -2466,7 +2494,7 @@ namespace KScript.Runtime
             public readonly MethodDefinition Method;
 
             public bool Fits(object target, Module module) =>
-                target != null && target.GetType() == Type && module.Methods.Count == Basis && !Interpreter.HasExtensions(module)
+                target != null && target.GetType() == Type && module.Tables.MethodVersion == Basis && !Interpreter.HasExtensions(module)
                 && (!Apart || Values.TryNumber((string)target, out _) == NumberText)
                 && (target is not List<object> list || Interpreter.PlainReceiver(list));
         }
@@ -2595,6 +2623,54 @@ namespace KScript.Runtime
             return new ScriptMap.ListLiteral((List<object>)items(default));
         }
 
+        private delegate object CredentialExpr(Env env, Span<byte> destination);
+
+        // Normally the method produces a script value. Only a direct comparison
+        // can consume its encoded bytes before the expression returns.
+        private sealed class HmacExpression(CredentialExpr evaluate)
+        {
+            internal static readonly object Encoded = new();
+            internal object Read(Env env) => evaluate(env, default);
+            internal object ReadForComparison(Env env, Span<byte> buffer) => evaluate(env, buffer);
+        }
+
+        private Expr CompareHmac(HmacExpression left, Expr right, CommandCallNode command, CallSite site, EvalContext ctx, Lex lex)
+        {
+            int tail = command.Arguments[1].Value is IndexNode { Target: VariableNode list,
+                Index: LiteralNode { Kind: LiteralKind.Number, Value: "2", FenceTag: null } }
+                && lex?.Candidates(list.Name) is [int slot] ? slot : -1;
+            return env =>
+            {
+                Span<byte> buffer = stackalloc byte[65];
+                try
+                {
+                    object value = left.ReadForComparison(env, buffer);
+                    SplitFields fields = tail >= 0 ? (env.Slots[tail].O as ScopeVariables.OwnedList)?.Fields : null;
+                    object expected = fields == null ? right(env) : null;
+                    try
+                    {
+                        // Resolve after both arguments, including any side effects.
+                        object target = it.ResolveUndotted(command.Name, env.Scope, ctx, command);
+                        if (ReferenceEquals(value, HmacExpression.Encoded))
+                        {
+                            if (target is CommandDefinition { Package: CorePackage, Name: "secure_equals" }
+                                && Timing.Timings.Recorder == null)
+                            {
+                                if (fields != null) return Boxes.Of(CorePackage.SecureEquals(buffer, fields.Tail));
+                                if (expected is string signature) return Boxes.Of(CorePackage.SecureEquals(buffer, signature));
+                            }
+                            value = System.Text.Encoding.ASCII.GetString(buffer.Slice(1, buffer[0]));
+                        }
+                        if (fields != null) expected = fields.Tail.ToString();
+                        Scope scope = target is UserFunction ? env.Scope : CallerScope(env, lex);
+                        return it.CallResolvedPlain(target, command.Name, new object[] { value, expected }, scope, ctx, command, site);
+                    }
+                    catch (Exception ex) when (NeedsPlace(ex, command, ctx)) { throw Place(ex, command, ctx); }
+                }
+                finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(buffer); }
+            };
+        }
+
         private Expr CompileCore(ExprNode node, EvalContext ctx, Lex lex, bool iterate, string pickConsumer)
         {
             if (node is BinaryNode or MemberNode && Interpreter.MayBeCompound(node)) return null;
@@ -2606,6 +2682,27 @@ namespace KScript.Runtime
                     return CompileLiteral(lit, ctx, lex);
                 case VariableNode v:
                     return Variable(v, ctx, lex);
+                case CastNode { Value: VariableNode input } cast when TypeRef.Parse(cast.TypeName) is
+                    { IsSimple: true, IsBuiltIn: true, SetItem: null, Graph: null } type:
+                {
+                    // A plain built-in cast needs only the live value, without
+                    // copying every local into a scope to read one variable.
+                    Expr read = Compile(input, ctx, lex);
+                    return env =>
+                    {
+                        if (!type.IsBuiltIn || TypeDefaults.For(ctx.Module, type.Name) != null)
+                            return it.Evaluate(cast, Materialize(env, lex), ctx);
+                        object value = read(env);
+                        try
+                        {
+                            if (value is DotMember)
+                                return Shapes.Convert(it, value, type, "The value", Materialize(env, lex), ctx.Module);
+                            return Values.ConvertTo(value, type.Name, "The value");
+                        }
+                        catch (Exception ex) when (NeedsPlace(ex, cast, ctx)) { throw Place(ex, cast, ctx); }
+                    };
+                }
+
                 case ListNode list when list.Items.All(i => i is not IdentifierNode):
                     return CompileListLiteral(list, ctx, lex);
                 case MapNode map:
@@ -2750,11 +2847,23 @@ namespace KScript.Runtime
             Expr target = Compile(member.Target, ctx, lex);
             // Interned like a map literal's names, so the field is found by reference.
             string name = member.Name == null ? null : string.Intern(member.Name);
+            // Keep only a lookup key, never the native value or the handler.
+            // Each invocation still reads the current module's field table.
+            Tuple<string, string> nativeField = null;
             return env =>
             {
                 object t = target(env);
                 if (Ownership.IsPlainMap(t))
                     return ((ScriptMap)t).TryGetValue(name, out object found) ? found : null;
+                if (t is NativeText native && ctx.Module != null)
+                {
+                    var lookup = nativeField ??= Tuple.Create(native.TypeName, native.TypeName + ":" + name);
+                    if (lookup.Item1 == native.TypeName && ctx.Module.Fields.TryGetValue(lookup.Item2, out var field))
+                    {
+                        try { return field.Handler(native, it); }
+                        catch (Exception ex) when (NeedsPlace(ex, member, ctx)) { throw Place(ex, member, ctx); }
+                    }
+                }
                 return MemberSlow(t, env, member, ctx);
             };
         }
@@ -2805,13 +2914,43 @@ namespace KScript.Runtime
             if (args == null)
             {
                 bool nullSafe = method.NullSafe;
-                return env =>
+                // Only the key is positional. Resolve the format in the live
+                // scope, since even a bare word can name a type or alias.
+                Expr hmacKey = name == "hmac" && method.Arguments is
+                    [var key, { Name: "format", Flag: false, Value: IdentifierNode { Name: "base64url" or "hex" } }]
+                    && PlainArguments([key], name, ctx, lex) is [var read] ? read : null;
+                string format = hmacKey == null ? null : ((IdentifierNode)method.Arguments[1].Value).Name;
+                bool localFormat = format != null && lex?.Region.Names.Contains(format) == true;
+                int hmacBasis = hmacKey != null && !localFormat ? CoreStringBasis(ctx.Module, name) : -1;
+                int prefixSlot = hmacKey != null && method.Target is VariableNode variable
+                    && lex?.Candidates(variable.Name) is [int slot] ? slot : -1;
+                if (format == "base64url" && !localFormat) return new HmacExpression(EvaluateMethod).Read;
+                return env => EvaluateMethod(env, default);
+
+                object EvaluateMethod(Env env, Span<byte> credential)
                 {
-                    object t = target(env);
+                    SplitFields prefix = prefixSlot >= 0 && !credential.IsEmpty && Timing.Timings.Recorder == null
+                        ? env.Slots[prefixSlot].O as SplitFields : null;
+                    object t = prefix == null ? target(env) : prefix;
                     if (t == null && nullSafe) return null;
-                    if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
+                    if (prefix == null && writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
                     try
                     {
+                        if (hmacKey != null && (prefix != null || t is string) && Timing.Timings.Recorder == null)
+                        {
+                            // A format that cannot name a slot can be resolved against
+                            // the outer scope without copying every local in the frame.
+                            object secret = hmacKey(env);
+                            string message = t as string;
+                            if (secret is string text && StillCore(ctx.Module, hmacBasis)
+                                && Interpreter.IsBareIdentifier(format, env.Scope, ctx.Module))
+                            {
+                                if (credential.IsEmpty) return CorePackage.HmacText(message, text, "sha256", format, null);
+                                CorePackage.WriteHmacCredential(prefix == null ? message.AsSpan() : prefix.Prefix, text, credential);
+                                return HmacExpression.Encoded;
+                            }
+                            return interpreter.InvokeHmac(message ?? prefix.Prefix.ToString(), secret, Materialize(env, lex), ctx, method);
+                        }
                         Scope scope = Materialize(env, lex);
                         (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(method.Arguments, scope, ctx, name);
                         return interpreter.InvokeMethod(t, name, a, named, scope, ctx, method);
@@ -2820,7 +2959,7 @@ namespace KScript.Runtime
                     {
                         throw Place(ex, method, ctx);
                     }
-                };
+                }
             }
             int core = Interpreter.CoreMethodCode(name, args.Length);
             MethodSite found_ = null;
@@ -2832,6 +2971,22 @@ namespace KScript.Runtime
                 object t = (peek ?? target)(env);
                 // $user?->name(): null for a null user, without reading the arguments.
                 if (t == null && safe) return null;
+                // Common compiled text operations can use the resolved handler
+                // without building an argument list. Evaluate each argument once.
+                if (t is string text && args.Length == 1 && found_ is MethodSite quickSite &&
+                    quickSite.Method.Quick is QuickMethod quick && quickSite.Fits(t, ctx.Module) && Timing.Timings.Recorder == null)
+                {
+                    object value = args[0](env);
+                    try
+                    {
+                        if (value is string { Length: 1 } by && quickSite.Method is { Name: "split", Receiver: "string", Package: CorePackage })
+                            return SplitSingle(text, by);
+                        object answer = quick(t, 1, value, null);
+                        if (answer != Interpreter.NotCore) return answer;
+                        return interpreter.InvokeFound(quickSite.Method, t, [value], CallerScope(env, lex), ctx);
+                    }
+                    catch (Exception ex) when (NeedsPlace(ex, method, ctx)) { throw Place(ex, method, ctx); }
+                }
                 var a = new List<object>(args.Length);
                 foreach (Expr arg in args) a.Add(arg(env));
                 // ->count(), ->has(key), ->to_string() of a plain value, without binding (see CoreMethod).
@@ -2893,6 +3048,26 @@ namespace KScript.Runtime
                     }
                 };
             }
+            if (name == "secure_equals" && args.Length == 2 && args[0].Target is HmacExpression hmac)
+                return CompareHmac(hmac, args[1], command, site, ctx, lex);
+            if (name == "env" && args is [var key])
+            {
+                return env =>
+                {
+                    object value = key(env);
+                    try
+                    {
+                        // Look up both the command and the environment after evaluating the argument.
+                        object target = interpreter.ResolveUndotted(name, env.Scope, ctx, command);
+                        if (target is CommandDefinition { Package: CorePackage, Name: "env" }
+                            && value is string variable && Timing.Timings.Recorder == null)
+                            return CorePackage.ReadEnvironment(interpreter.Host, variable, null);
+                        Scope scope = target is UserFunction ? env.Scope : CallerScope(env, lex);
+                        return interpreter.CallResolvedPlain(target, name, new object[] { value }, scope, ctx, command, site);
+                    }
+                    catch (Exception ex) when (NeedsPlace(ex, command, ctx)) { throw Place(ex, command, ctx); }
+                };
+            }
             // As the method tier's CallCommand: the script function an undotted name found last time, while it still would.
             CallCache cache = name.Contains('.') ? null : new CallCache();
             // Each argument as a number with no box, where it is one (see CompileNumber).
@@ -2942,6 +3117,9 @@ namespace KScript.Runtime
                         target = interpreter.ResolveUndotted(name, scope, ctx, command);
                         if (target is UserFunction && scope.SeeFunction(name) is { } found && ReferenceEquals(found.Function, target)) cache.Seen = found;
                     }
+                    if (target is CommandDefinition { Package: CorePackage, Name: "secure_equals" }
+                        && a is [string left, string right] && Timing.Timings.Recorder == null)
+                        return Boxes.Of(CorePackage.SecureEquals(left, right));
                     // A script function doesn't look at the caller's scope; anything else is given the call's own.
                     if (target is not UserFunction) scope = CallerScope(env, lex);
                     return interpreter.CallResolvedPlain(target, name, a, scope, ctx, command, site);
@@ -3074,6 +3252,60 @@ namespace KScript.Runtime
             return env => Values.Truthy(test(env)) ? yes(env) : no(env);
         }
 
+        // Rejoining adjacent fields with their original delimiter is a slice. Only defer
+        // local splits that have such a consumer. Any ordinary list read or mutation
+        // replaces the offsets in OwnedList with a fresh list, invalidating this shortcut.
+        private static string PrefixSource(ExprNode node, out char separator)
+        {
+            separator = default;
+            if (node is not BinaryNode { Operator: "+", Left: BinaryNode { Operator: "+",
+                Left: IndexNode { Target: VariableNode a, Index: LiteralNode { Kind: LiteralKind.Number, Value: "0", FenceTag: null } },
+                Right: LiteralNode { Kind: LiteralKind.String, Value.Length: 1, Template: null, FenceTag: null } by },
+                Right: IndexNode { Target: VariableNode b, Index: LiteralNode { Kind: LiteralKind.Number, Value: "1", FenceTag: null } } }
+                || a.Name != b.Name) return null;
+            separator = by.Value[0];
+            return a.Name;
+        }
+
+        private Expr SplitAssignment(AssignmentNode node, EvalContext ctx, Lex lex, Expr fallback)
+        {
+            if (PrefixSource(node.Value, out char by) is string list && lex.Candidates(list) is [int source])
+                return env => env.Slots[source].O is ScopeVariables.OwnedList { Fields: { } fields }
+                    && fields.Separator == by && fields.Prefix.Length <= Interpreter.MaxRepeatedLength
+                    ? fields : fallback(env);
+
+            if (!lex.Region.Rejoined.Contains(node.Name) || node.Value is not MethodCallNode
+                { Name: "split", NullSafe: false, Target: VariableNode input, Arguments:
+                    [{ Name: null, Flag: false, Value: LiteralNode { Kind: LiteralKind.String,
+                        Value.Length: 1, FenceTag: null, Template: null } delimiter }] }) return fallback;
+            int[] slots = lex.Candidates(input.Name);
+            int splitBasis = CoreStringBasis(ctx.Module, "split");
+            return env =>
+            {
+                if (Stored(env, slots, input.Name) is string text && Timing.Timings.Recorder == null
+                    && StillCore(ctx.Module, splitBasis)
+                    && SplitFields.TryCreate(text, delimiter.Value[0]) is { } fields)
+                    return new ScopeVariables.OwnedList(fields);
+                return fallback(env);
+            };
+        }
+
+        // A three-part credential needs just three slots. Keep empty fields and
+        // fall back to the general splitter for any other number of separators.
+        private static List<object> SplitSingle(string text, string by)
+        {
+            ReadOnlySpan<char> source = text;
+            char separator = by[0];
+            int first = source.IndexOf(separator);
+            if (first < 0) return [text];
+            var rest = source[(first + 1)..];
+            int second = rest.IndexOf(separator);
+            if (second < 0) return [source[..first].ToString(), rest.ToString()];
+            var tail = rest[(second + 1)..];
+            if (tail.Contains(separator)) return CorePackage.SplitItems(text, by);
+            return [source[..first].ToString(), rest[..second].ToString(), tail.ToString()];
+        }
+
         private bool SplitAt(IndexNode index, EvalContext ctx, out MethodCallNode method, out string by, out int field)
         {
             method = index.Target as MethodCallNode;
@@ -3085,8 +3317,7 @@ namespace KScript.Runtime
                 || !int.TryParse(number.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out field))
                 return false;
 
-            MethodDefinition split = it.PlainMethod("x", "split", ctx.Module);
-            if (split?.Package is not CorePackage || split.Receiver != "string" || it.PlainMethod("1", "split", ctx.Module) != split) return false;
+            if (CoreStringBasis(ctx.Module, "split") < 0) return false;
             by = separator.Value;
             return true;
         }
@@ -3096,13 +3327,13 @@ namespace KScript.Runtime
         {
             if (!SplitAt(index, ctx, out MethodCallNode method, out string by, out int field)) return null;
             Module module = ctx.Module;
-            int basis = module.Methods.Count;
+            int basis = module.Tables.MethodVersion;
             Expr receiver = Compile(method.Target, ctx, lex);
             Expr writable = WritableReceiver(method, ctx, lex);
             return env =>
             {
                 object target = receiver(env);
-                if (target is string text && module.Methods.Count == basis && !Interpreter.HasExtensions(module) && Timing.Timings.Recorder == null)
+                if (target is string text && module.Tables.MethodVersion == basis && !Interpreter.HasExtensions(module) && Timing.Timings.Recorder == null)
                     return CorePackage.SplitField(text, by, field);
 
                 if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(target), "split")) target = writable(env);
@@ -3201,6 +3432,27 @@ namespace KScript.Runtime
                 }
                 case "??" or ".":
                     return null;
+            }
+            // Join two strings around a literal separator in one allocation.
+            // Finish the first addition before reading the last operand whenever
+            // it could invoke an operator, convert a value or raise a length error.
+            if (op == "+" && bin.Left is BinaryNode { Operator: "+", Right: LiteralNode
+                { Kind: LiteralKind.String, FenceTag: null, Template: null } separator } inner)
+            {
+                Expr first = Compile(inner.Left, ctx, lex), last = Compile(bin.Right, ctx, lex);
+                string middle = separator.Value;
+                return env =>
+                {
+                    object a = first(env);
+                    if (a is string prefix && prefix.Length <= Interpreter.MaxRepeatedLength - middle.Length)
+                    {
+                        object b = last(env);
+                        if (b is string suffix && suffix.Length <= Interpreter.MaxRepeatedLength - middle.Length - prefix.Length)
+                            return string.Concat(prefix, middle, suffix);
+                        return BinarySlow("+", prefix + middle, b, bin, ctx);
+                    }
+                    return BinarySlow("+", BinarySlow("+", a, middle, inner, ctx), last(env), bin, ctx);
+                };
             }
             // $user.handle == @kyle: whether @kyle is a handle depends on the scope, so the interpreter decides.
             if (op is "==" or "!=" or "===" or "!==" && (bin.Left is CommandCallNode { ArgumentList: null } || bin.Right is CommandCallNode { ArgumentList: null }))
@@ -3508,8 +3760,13 @@ namespace KScript.Runtime
                 ArgumentNode a = arguments[i];
                 if (a.Name != null || a.Flag || a.Value == null) return null;
                 if (Interpreter.TextAsWritten(a.Value, callName) != null) return null;
-                bool plain = a.Value.DescendantsAndSelf().All(n => n is not (IdentifierNode or LambdaNode or ErrorNode
-                    or CommandCallNode { ArgumentList: null } or BinaryNode { Operator: "." } or MemberNode { DottedName: not null }));
+                // A method's result is already a value. Names such as the format
+                // in @check($text->encode(format: ...)) bind inside that method,
+                // so they cannot be bare words of the enclosing call.
+                bool plain = a.Value is MethodCallNode
+                    ? a.Value.DescendantsAndSelf().All(n => n is not (LambdaNode or ErrorNode))
+                    : a.Value.DescendantsAndSelf().All(n => n is not (IdentifierNode or LambdaNode or ErrorNode
+                        or CommandCallNode { ArgumentList: null } or BinaryNode { Operator: "." } or MemberNode { DottedName: not null }));
                 if (!plain) return null;
                 result[i] = Compile(a.Value, ctx, lex);
             }

@@ -99,6 +99,7 @@
 "52KfezBv_IewWQjnqoLbU3":"대화 기록을 유지하는 언어 모델과의 대화예요: $chat->ask(text). tools, model, max_tokens는…",
 "53WRKCLgX4iJ4fQhYcnKnh":"마스크가 들어갈 수 있는 모든 위치(여러 개면 ->shapes([Block, Ell]))와 모든 정사각형, 직사각형…",
 "53oc4Cufk40Q-GkjiSNjZa":"지정한 열만 읽어요: ->select(id, name). 나머지 열은 레코드에서 null이 돼요.",
+"55DwYJfnW0cLOIVxSh9Kus":"비밀 키로 계산한 텍스트의 HMAC입니다. 기본값은 SHA-256과 16진수 형식입니다.…",
 "5D9ISRVbPlb894zA_uTKwT":"터미널의 너비(글자 수)입니다. 터미널이 아니면 80입니다.",
 "5DNr_DeULKmwrHzhsVRvbs":"KScript.Data의 명령입니다.",
 "5E7afGYc1Lgenqj1s9RH5N":"오류 여부와 관계없이 &lt;try&gt; 본문과 &lt;catch&gt; 뒤에 실행돼요.",

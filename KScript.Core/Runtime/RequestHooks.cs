@@ -60,12 +60,15 @@ namespace KScript.Runtime
 
         /// <summary>Runs the request's steps, once, and returns the cookies they set.</summary>
         public static List<string> Finish(ScriptMap request)
+            => FinishIfAny(request) ?? new List<string>();
+
+        internal static List<string> FinishIfAny(ScriptMap request)
         {
-            var cookies = new List<string>();
-            if (request == null) return cookies;
+            if (request == null) return null;
             // The request is answered, so nothing checks its headers again.
             Headers.Remove(request);
-            if (!Steps.TryGetValue(request, out List<Func<IEnumerable<string>>> steps)) return cookies;
+            if (!Steps.TryGetValue(request, out List<Func<IEnumerable<string>>> steps)) return null;
+            var cookies = new List<string>();
             Steps.Remove(request);
             foreach (Func<IEnumerable<string>> step in steps) cookies.AddRange(step() ?? Enumerable.Empty<string>());
             return cookies;

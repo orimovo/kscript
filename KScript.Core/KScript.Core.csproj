@@ -19,6 +19,7 @@
     <InternalsVisibleTo Include="KScript" />
     <InternalsVisibleTo Include="KScript.Http" />
     <InternalsVisibleTo Include="KScript.IO" />
+    <InternalsVisibleTo Include="KScript.Net" />
     <InternalsVisibleTo Include="KScript.Web" />
     <InternalsVisibleTo Include="KScript.Queue" />
     <InternalsVisibleTo Include="KScript.Language" />

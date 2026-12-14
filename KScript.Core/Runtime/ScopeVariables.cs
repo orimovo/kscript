@@ -21,7 +21,7 @@ namespace KScript.Runtime
         /// </summary>
         private const int FilledSmall = 16;
 
-        private sealed class Table
+        private class Table
         {
             public static readonly Table Empty = new Table(null, null, 0, null);
 
@@ -38,6 +38,27 @@ namespace KScript.Runtime
             public readonly int Count;
             // Never changed once published, except for the value of a name it already holds.
             public readonly Dictionary<string, object> Map;
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public ref object ValueAt(int index)
+            {
+                if (Values != null) return ref Values[index];
+                return ref ((Single)this).Value;
+            }
+        }
+
+        // A forwarded call can keep one value here without retaining the
+        // caller's temporary argument array. Growing this table copies it out.
+        private sealed class Single(string[] names, object value) : Table(names, null, 1, null)
+        {
+            public object Value = value;
+        }
+
+        internal void FillSingle(string[] names, object value)
+        {
+            System.Diagnostics.Debug.Assert(table == Table.Empty && names.Length == 1);
+            Version++;
+            Volatile.Write(ref table, new Single(names, value));
         }
 
         private Table table = Table.Empty;
@@ -52,6 +73,8 @@ namespace KScript.Runtime
             public OwnedList(List<object> list) => storage = list;
             public OwnedList(NumericList numbers) => storage = numbers;
             public OwnedList(RangeStrings texts) => storage = texts;
+            public OwnedList(SplitFields fields) => storage = fields;
+            public SplitFields Fields => Volatile.Read(ref storage) as SplitFields;
             public RangeStrings Texts => Volatile.Read(ref storage) as RangeStrings;
 
             private object storage;
@@ -64,6 +87,7 @@ namespace KScript.Runtime
                     lock (this)
                     {
                         if (storage is NumericList numbers) Volatile.Write(ref storage, numbers.Box());
+                        else if (storage is SplitFields fields) Volatile.Write(ref storage, fields.Box());
                         else if (storage is RangeStrings texts) Volatile.Write(ref storage, texts.Box());
                         return (List<object>)storage;
                     }
@@ -266,6 +290,7 @@ namespace KScript.Runtime
         {
             OwnedList list => list.HandOut(),
             OwnedText text => text.Value,
+            SplitFields prefix => prefix.Prefix.ToString(),
             OwnedNumber number => Boxes.Of(number.Value),
             _ => stored,
         };
@@ -307,7 +332,7 @@ namespace KScript.Runtime
                 string n = names[i];
                 if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal))
                 {
-                    value = t.Values[i];
+                    value = t.ValueAt(i);
                     return true;
                 }
             }
@@ -329,7 +354,7 @@ namespace KScript.Runtime
             for (int i = 0; i < t.Count; i++)
             {
                 string n = names[i];
-                if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal)) return ref t.Values[i];
+                if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal)) return ref t.ValueAt(i);
             }
             return ref Unsafe.NullRef<object>();
         }
@@ -346,7 +371,7 @@ namespace KScript.Runtime
                 int at = hint;
                 if ((uint)at < (uint)t.Count && ReferenceEquals(t.Names[at], name))
                 {
-                    value = Read(t.Values[at]);
+                    value = Read(t.ValueAt(at));
                     return true;
                 }
                 string[] names = t.Names;
@@ -356,7 +381,7 @@ namespace KScript.Runtime
                     if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal))
                     {
                         hint = i;
-                        value = Read(t.Values[i]);
+                        value = Read(t.ValueAt(i));
                         return true;
                     }
                 }
@@ -390,15 +415,15 @@ namespace KScript.Runtime
                 {
                     if (string.Equals(t.Names[i], name, StringComparison.Ordinal))
                     {
-                        if (t.Values[i] is UserFunction) Version++;
-                        t.Values[i] = value;
+                        if (t.ValueAt(i) is UserFunction) Version++;
+                        t.ValueAt(i) = value;
                         return;
                     }
                 }
                 if (t.Count >= Small)
                 {
                     var map = new Dictionary<string, object>(Math.Max(Small * 2, t.Count + 1), StringComparer.Ordinal);
-                    for (int i = 0; i < t.Count; i++) map[t.Names[i]] = t.Values[i];
+                    for (int i = 0; i < t.Count; i++) map[t.Names[i]] = t.ValueAt(i);
                     map[name] = value;
                     Volatile.Write(ref table, new Table(null, null, 0, map));
                     return;
@@ -412,10 +437,9 @@ namespace KScript.Runtime
                 }
                 else if (t.Count == names.Length)
                 {
-                    names = names.AsSpan().ToArray();
-                    values = values.AsSpan().ToArray();
                     Array.Resize(ref names, Small);
                     Array.Resize(ref values, Small);
+                    if (t is Single single) values[0] = single.Value;
                 }
                 // Past the published count, so no reader looks at these slots until the new table is out.
                 names[t.Count] = name;
@@ -461,7 +485,7 @@ namespace KScript.Runtime
                 foreach (KeyValuePair<string, object> entry in t.Map) yield return new KeyValuePair<string, object>(entry.Key, Read(entry.Value));
                 yield break;
             }
-            for (int i = 0; i < t.Count; i++) yield return new KeyValuePair<string, object>(t.Names[i], Read(t.Values[i]));
+            for (int i = 0; i < t.Count; i++) yield return new KeyValuePair<string, object>(t.Names[i], Read(t.ValueAt(i)));
         }
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

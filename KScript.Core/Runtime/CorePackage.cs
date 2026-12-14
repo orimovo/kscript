@@ -1170,15 +1170,16 @@ namespace KScript.Runtime
             inject.KeepsBareWords = true;
             inject.Role = CallableRole.Inject;
             p.Command("env", "name, default?", "An environment variable, or default when it isn't set.", KType.String, c =>
-            {
-                string name = c.Str(0);
-                object fallback = c.Arg(1);
-                if (c.Host.EnvironmentOverrides?.TryGetValue(name, out string overridden) == true)
-                    return overridden ?? fallback;
-                return c.Host.EnvironmentVariable(name)
-                    ?? (c.Host.ConfigEnvironment?.TryGetValue(name, out string configured) == true ? configured : null)
-                    ?? fallback;
-            });
+                ReadEnvironment(c.Host, c.Str(0), c.Arg(1)));
+        }
+
+        internal static object ReadEnvironment(KScriptHost host, string name, object fallback)
+        {
+            if (host.EnvironmentOverrides?.TryGetValue(name, out string overridden) == true)
+                return overridden ?? fallback;
+            return host.EnvironmentVariable(name)
+                ?? (host.ConfigEnvironment?.TryGetValue(name, out string configured) == true ? configured : null)
+                ?? fallback;
         }
 
         private static object MinMax(CallContext c, bool min)

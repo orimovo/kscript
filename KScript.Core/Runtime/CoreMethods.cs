@@ -10,7 +10,7 @@ namespace KScript.Runtime
     public sealed partial class CorePackage
     {
         /// <summary>Calls f with an item, and its index too when f can take one: @greet(who) gets only the item.</summary>
-        private static object Apply(CallContext c, ICallable f, object item, int index)
+        internal static object Apply(CallContext c, ICallable f, object item, int index)
         {
             // A pick from ->combinations() or ->permutations() fills a function that names one parameter per picked item:
             // ->combinations(2)->count_of(fn(left, right) => ...) gets the two picked items, and ->combinations(3) fills fn(first, second, third).
@@ -944,7 +944,9 @@ namespace KScript.Runtime
                 int start = Whole(S(t), Clamp(c.Int(0), S(t).Length));
                 int end = Math.Max(start, Whole(S(t), Clamp(c.Int(1, S(t).Length), S(t).Length)));
                 return S(t).Substring(start, end - start);
-            });
+            }).Quick = (t, count, first, _) =>
+                count == 1 && t is string text && first is double d && (int)d == d
+                    ? text.Substring(Whole(text, Clamp((int)d, text.Length))) : Interpreter.NotCore;
             p.Method(s, "truncate", "length: number, suffix?", "Shortens the text to length, adding suffix (… by default).", s, (t, c) =>
             {
                 int max = c.Int(0);

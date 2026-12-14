@@ -39,6 +39,7 @@
 "1IWM4lo7Afs5zYTH41IpxL":"méthode de date",
 "1K7sOpY_WQAr7hX3mjyiA4":"La plus grande valeur autorisée, selon le type de base : un nombre pour int et float, une date pour date, une longueur pour…",
 "1KxNTZ6yo4NY7RK_Y4YSgk":"Le texte avec chaque old remplacé par new. old peut être une expression régulière : -&gt;replace(/\\s+/, ' '), et new peut utiliser ses groupes…",
+"1LLKMYAzdEZZ3naqRAaI0V":"Le HMAC du texte avec une clé secrète. Par défaut, le résultat est en hexadécimal avec SHA-256.…",
 "1PnZwB3xzTBm3pdBwmKOBu":"La branche de &lt;match&gt; exécutée lorsqu'aucun cas ne correspond. Dans un fichier .kscript, il s'agit de la clause _ =&gt; ... .",
 "1VrQS5ZjSm4uh2nR8TO0iz":"Le texte qui suit la première occurrence du texte (ou la dernière, avec last), ou le texte entier si celui-ci n'apparaît pas…",
 "1WWRfBDJ5p9Q1Tg8kQxLkU":"Conserve une valeur sous une clé. ttl indique la durée de validité, par exemple 30s, 10m, 2h ou 1d (un nombre seul désigne des secondes). Sans cette valeur…",

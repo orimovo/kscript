@@ -221,7 +221,7 @@ echo $html->contains('<span class="hl-num">42</span>')    // true because 42 is 
 
 ## ->hmac()
 
-`->hmac(key, algorithm?)` signs the text with a secret key and gives the signature in hex, SHA-256 unless you pass `sha1` or `sha512`. It is how webhooks prove where a message came from. Compare signatures with `@secure_equals()`, which takes the same time however much of the two matches:
+`->hmac(key, algorithm?, format?)` signs the text with a secret key and gives the signature in hex, SHA-256 unless you pass `sha1` or `sha512`. Pass `format: base64url` for URL-safe base64 without padding. Compare signatures with `@secure_equals()`, which takes the same time however much of the two matches:
 
 ```kscript
 $body = '{"id": 1}'

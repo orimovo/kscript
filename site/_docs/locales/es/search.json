@@ -28,6 +28,7 @@
 "-SPMBMg3e5zZbnGbYF3c8O":"currency->format()",
 "-T4nQzO1ueSuxWW0vhpCQM":"model->max()",
 "-TYCAHa7dFPH7hyVo4Hc1-":"Ejecutar el sitio de desarrollo en Docker",
+"-V2lezX7pis_lmFDMyilsj":"HMAC del texto con una clave secreta. Por defecto se usa SHA-256 y el formato hexadecimal. Usa format: base64url para obtener base64 sin relleno apto para URL. Compara las firmas con @secure_equals().",
 "-V8Hp48--yIiZ8PzifvBeN":"storage->move()",
 "-Vzdyc9KC_MrfH8RlLBe-H":"Ejecuta su cuerpo, entregando los errores a sus elementos <catch>. <finally> siempre se ejecuta.",
 "-XrTEMOD-2h_xU5naAOtq3":"loopback_json_stream->read()",
