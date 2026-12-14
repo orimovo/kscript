@@ -57,6 +57,7 @@ jobs:
       # library, and as Cobertura the two came to about 60 MB, over Repowise's 20 MB limit (about 12 MB as lcov).
       # A failing test doesn't stop the uploads.
       - name: Test with coverage
+        id: tests
         continue-on-error: true
         env:
           KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
@@ -66,6 +67,17 @@ jobs:
           --logger "console;verbosity=minimal" --logger trx --collect "XPlat Code Coverage"
           --results-directory "$RUNNER_TEMP/results" -- RunConfiguration.MaxCpuCount=0
           DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=lcov
+
+      # The runs of master are the ones Mergify Test Engine looks for flaky tests in. Under the name CI's Linux tests
+      # use, so a test has one history.
+      - name: Send the results to Mergify Test Engine
+        if: success() || failure()
+        continue-on-error: true
+        uses: ./.github/actions/test-engine
+        with:
+          results: ${{ runner.temp }}/results
+          job-name: test (linux)
+          outcome: ${{ steps.tests.outcome }}
 
       - name: Test timings as JUnit XML
         if: always()

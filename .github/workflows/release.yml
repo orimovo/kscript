@@ -27,6 +27,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      id-token: write
     name: Build (${{ matrix.rid }})
     # Tag builds for macOS run on home-ci-macos (runner-warden: a fresh runner per job in a macOS VM): the Native AOT
     # compiler peaks at about 6.4 GB, and GitHub's standard macOS runner (3 cores, 7 GB) swaps, taking 3 to 18
@@ -64,9 +65,18 @@ jobs:
 
       - name: Test release candidate verification
         if: matrix.rid == 'linux-x64' && github.event_name == 'pull_request'
+        id: tests
         run: |
-          apt-get install -y --no-install-recommends python3
-          python3 .github/scripts/test_restore_candidate.py
+          apt-get install -y --no-install-recommends python3 python3-xmlrunner
+          python3 -m xmlrunner discover -s .github/scripts -p test_restore_candidate.py -o test-results
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure()) && steps.tests.outcome != 'skipped' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('test-results/*.xml') != ''
+        uses: mergifyio/gha-mergify-ci@v42
+        with:
+          report_path: test-results/*.xml
+          job_name: release (candidate verification)
+          test_step_outcome: ${{ steps.tests.outcome }}
 
       - name: Set binary version
         shell: bash
@@ -245,6 +255,9 @@ jobs:
   vscode:
     name: Build the editor extension
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: editors/vscode
@@ -259,12 +272,31 @@ jobs:
 
       - name: Package
         shell: bash
+        env:
+          # The usual output, plus a JUnit report of the unit tests.
+          NODE_OPTIONS: >-
+            --test-reporter=tap --test-reporter-destination=stdout
+            --test-reporter=junit --test-reporter-destination=${{ github.workspace }}/junit.xml
         run: |
           npm ci
           npm test
           # The extension gets the release's version (v0.65.3 -> 0.65.3), so `kscript ide install` matches them up.
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"; fi
           npm run package
+
+      # Node writes top-level tests straight under <testsuites>, and Test Engine needs a <testsuite>.
+      - name: Group the results into a suite
+        if: success() || failure()
+        shell: bash
+        run: |
+          [ ! -f "$GITHUB_WORKSPACE/junit.xml" ] || sed -i 's|<testsuites>|<testsuites><testsuite name="vscode">|; s|</testsuites>|</testsuite></testsuites>|' "$GITHUB_WORKSPACE/junit.xml"
+
+      - name: Send the results to Mergify Test Engine
+        if: (success() || failure()) && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('junit.xml') != ''
+        uses: mergifyio/gha-mergify-ci@v42
+        with:
+          report_path: junit.xml
+          job_name: vscode (unit)
 
       - uses: actions/upload-artifact@v6
         with:
