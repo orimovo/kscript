@@ -524,6 +524,9 @@ namespace KScript
 
         private int RunServer(ServeRun o, bool watch, ServeCompanions companions, System.Threading.CancellationTokenSource watching)
         {
+            // Asynchronous servers run best with the runtime's CPU-aware minimum.
+            // Only allow extra workers while scripts are actually blocking on I/O.
+            using var workers = o.Production && Environment.Is64BitProcess ? ServeLoad.AllowBlockingWorkers(48) : null;
             try
             {
                 // A production site serves a release that is never edited where it runs (and is often read-only

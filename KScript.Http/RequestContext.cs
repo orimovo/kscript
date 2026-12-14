@@ -25,7 +25,7 @@ namespace KScript.Http
             public string Pending;
         }
 
-        private List<Frame> frames => field ??= new();
+        private List<Frame> Frames => field ??= new List<Frame>();
 
         public RequestContext(HttpApp app, ScriptMap request)
         {
@@ -59,12 +59,19 @@ namespace KScript.Http
         public bool Upgrading { get; init; }
 
         /// <summary>Headers for the controller's answer, set before it exists: @etag() puts the ETag here.</summary>
-        private ScriptMap responseHeaders;
-        internal bool HasResponseHeaders => responseHeaders?.Count > 0;
         public ScriptMap ResponseHeaders => responseHeaders ??= new ScriptMap(StringComparer.OrdinalIgnoreCase);
+        private ScriptMap responseHeaders;
+
+        internal HttpResponse Answer(object value)
+        {
+            HttpResponse response = HttpResponse.From(value);
+            if (responseHeaders != null)
+                foreach (var header in responseHeaders) response.Headers.TryAdd(header.Key, header.Value);
+            return response;
+        }
 
         /// <summary>The records the route's path parameters name, once found: a typed controller parameter or @inject() finds each once.</summary>
-        public Dictionary<string, Record> Bound => field ??= new(StringComparer.Ordinal);
+        public Dictionary<string, Record> Bound => field ??= new Dictionary<string, Record>(StringComparer.Ordinal);
 
         /// <summary>
         /// The route's source for <see cref="Injection"/>: the record already found under the name, else the record
@@ -96,17 +103,17 @@ namespace KScript.Http
             }
             // A view runs apart from its controller, so there the model is declared again: the record is found for it.
             if (held != null && held.Type.IsA(request.Type)) record = held;
-            else if (ctx.found.TryGetValue((name, request.Type), out Record again)) record = again;
+            else if (ctx.Found.TryGetValue((name, request.Type), out Record again)) record = again;
             else
             {
                 record = request.Find(parameters[name]);
-                ctx.found[(name, request.Type)] = (Record)record;
+                ctx.Found[(name, request.Type)] = (Record)record;
                 ctx.Bound.TryAdd(name, (Record)record);
             }
             return true;
         }
 
-        private readonly Dictionary<(string, RecordType), Record> found = new Dictionary<(string, RecordType), Record>();
+        private Dictionary<(string, RecordType), Record> Found => field ??= new Dictionary<(string, RecordType), Record>();
 
         /// <summary>True for one model, also when a view's own run declared it again from the same file.</summary>
         private static bool SameModel(RecordType held, RecordType wanted) =>
@@ -157,29 +164,29 @@ namespace KScript.Http
 
         internal string LiveProofScope => "GET\0" + App.SiteRoot + "\0" + Values.ToStr(Request["url"]) + "\0" + Auth.CsrfToken;
 
-        public Frame Top => frames.Count > 0 ? frames[^1] : throw new KScriptException($"Routes must be inside <KScript.Routes>.", ErrorTypes.Http);
+        public Frame Top => Frames.Count > 0 ? Frames[^1] : throw new KScriptException($"Routes must be inside <KScript.Routes>.", ErrorTypes.Http);
 
         public void Push(string prefix, string middleware, string namePrefix, bool? api)
         {
-            if (frames.Count == 0)
+            if (Frames.Count == 0)
             {
                 // The file itself: api.* files sit under /api and answer errors with JSON. The middleware in
                 // kscript.json's http.middleware runs first, for every route.
-                frames.Add(new Frame { Prefix = RoutePattern.Normalise(File?.Prefix), Api = File?.Api, Pending = string.Join(",", Settings.Middleware) });
+                Frames.Add(new Frame { Prefix = RoutePattern.Normalise(File?.Prefix), Api = File?.Api, Pending = string.Join(",", Settings.Middleware) });
             }
-            frames.Add(new Frame
+            Frames.Add(new Frame
             {
-                Prefix = RoutePattern.Join(frames.Count > 0 ? Top.Prefix : "/", prefix ?? "/"),
+                Prefix = RoutePattern.Join(Frames.Count > 0 ? Top.Prefix : "/", prefix ?? "/"),
                 Pending = middleware,
-                NamePrefix = (frames.Count > 0 ? Top.NamePrefix : string.Empty) + (namePrefix?.Trim() ?? string.Empty),
+                NamePrefix = (Frames.Count > 0 ? Top.NamePrefix : string.Empty) + (namePrefix?.Trim() ?? string.Empty),
                 Api = api,
             });
         }
 
         public void Pop()
         {
-            frames.RemoveAt(frames.Count - 1);
-            if (frames.Count == 1) frames.Clear();
+            Frames.RemoveAt(Frames.Count - 1);
+            if (Frames.Count == 1) Frames.Clear();
         }
 
         public string Prefix => Top.Prefix;
@@ -189,16 +196,16 @@ namespace KScript.Http
         /// <summary>The middleware of every enclosing file and group, outermost first.</summary>
         public IEnumerable<MiddlewareRef> MiddlewareFor(ElementRun run)
         {
-            foreach (Frame frame in frames.Where(f => f.Pending != null))
+            foreach (Frame frame in Frames.Where(f => f.Pending != null))
             {
                 string names = frame.Pending;
                 frame.Pending = null;
                 frame.Middleware.InsertRange(0, HttpPackage.ResolveMiddleware(run, names));
             }
-            return frames.SelectMany(f => f.Middleware).ToList();
+            return Frames.SelectMany(f => f.Middleware).ToList();
         }
 
-        public bool Api => frames.AsEnumerable().Reverse().Select(f => f.Api).FirstOrDefault(a => a != null) ?? false;
+        public bool Api => Frames.AsEnumerable().Reverse().Select(f => f.Api).FirstOrDefault(a => a != null) ?? false;
 
         public void Add(ElementRun run, Route route)
         {

@@ -57,13 +57,13 @@ namespace KScript.Http
                 : string.Join(' ', KScript.Auth.Provider.OidcProvider.For(app.Auth).ClientOrigins.Order(StringComparer.Ordinal));
             foreach (var header in app.Settings.Headers)
                 site.Headers[header.Key] = header.Value.Replace("{client_origins}", clientOrigins, StringComparison.Ordinal).Replace("  ", " ").Trim();
-            Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> routes =
-                app.HasRoutes || app.Settings.Auth.PasskeyOrigin != null || app.Settings.Auth.Provider != null ? app.HandleAsync : null;
-            Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> handler = before == null ? routes : async request =>
+            Func<Microsoft.AspNetCore.Http.HttpRequest, ValueTask<PageResult>> routes =
+                app.HasRoutes || app.Settings.Auth.PasskeyOrigin != null || app.Settings.Auth.Provider != null ? app.HandleRouteAsync : null;
+            Func<Microsoft.AspNetCore.Http.HttpRequest, ValueTask<PageResult>> handler = before == null ? routes : async request =>
                 await before(request) ?? (routes == null ? null : await routes(request));
             LocalApi.Install();
             LocalApi.Serve(app);
-            return RunAndForget(app, PageServer.RunAsync(site, port, host, log, handler, stop, onStarted: started,
+            return RunAndForget(app, PageServer.RunRoutesAsync(site, port, host, log, handler, stop, onStarted: started,
                 reloadRoot: liveReload ? project?.Directory ?? site.Root : null));
         }
 

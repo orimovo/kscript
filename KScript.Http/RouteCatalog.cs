@@ -146,27 +146,28 @@ namespace KScript.Http
                 route.Methods.Contains("GET") && !route.Methods.Contains("HEAD") ? route.Methods.Append("HEAD") : route.Methods,
                 route.Pattern.Parameters, route.LabelKey, label, route.Methods.Count == 0, includeData ? route.Data?.Copy() : null);
 
-        /// <summary>
-        /// <see cref="HttpInfo"/> for a request the route answers: worked out once per route, then copied, lists too, so a
-        /// script that changes its copy changes no other request's.
-        /// </summary>
-        internal static ScriptMap RequestInfo(Route route)
+        // The method and parameter lists contain only strings. Like a compiled map literal,
+        // each request gets its own mutable lists on first access, even after JSON output.
+        internal sealed class RequestInfoTemplate : ScriptMap.DeferredValue
         {
-            ScriptMap kept = route.KeptInfo ??= HttpInfo(route, null);
-            var copy = kept.CopySharingNames();
-            copy["methods"] = CopyOf((List<object>)kept["methods"]);
-            copy["parameters"] = CopyOf((List<object>)kept["parameters"]);
-            return copy;
+            private readonly string[] names;
+            private readonly object[] fields;
+
+            internal RequestInfoTemplate(Route route)
+            {
+                ScriptMap info = HttpInfo(route, null);
+                names = info.Keys.ToArray();
+                fields = info.Values.Select(value => value is List<object> list
+                    ? new ScriptMap.ListLiteral(list) : value).ToArray();
+            }
+
+            internal override ScriptMap Materialize() => ScriptMap.WithSharedNames(names, (object[])fields.Clone(), listLiterals: true);
         }
 
-        // A list's copy, made straight from its items (the List constructor first asks what kind of collection it is given).
-        private static List<object> CopyOf(List<object> list)
-        {
-            var copy = new List<object>(list.Count);
-            System.Runtime.InteropServices.CollectionsMarshal.SetCount(copy, list.Count);
-            list.CopyTo(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(copy));
-            return copy;
-        }
+        internal static RequestInfoTemplate RequestTemplate(Route route) =>
+            route.KeptInfo ??= new RequestInfoTemplate(route);
+
+        internal static ScriptMap RequestInfo(Route route) => RequestTemplate(route).Materialize();
 
         internal static ScriptMap PageInfo(string path, IEnumerable<string> parameters, string key, Func<string, string> label = null) =>
             Info("page", path, null, Array.Empty<string>(), parameters, key, label, true, null);

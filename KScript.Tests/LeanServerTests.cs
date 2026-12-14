@@ -91,10 +91,10 @@ public sealed class LeanServerTests
     }
 
     /// <summary>Sends one request on <paramref name="client"/> and reads until its (short, Content-Length) answer has come.</summary>
-    private static async Task<string> Ask(TcpClient client, string path, TimeSpan within)
+    private static async Task<string> Ask(TcpClient client, string path, TimeSpan within, string extraHeaders = "")
     {
         NetworkStream stream = client.GetStream();
-        await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET {path} HTTP/1.1\r\nHost: x\r\n\r\n"));
+        await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET {path} HTTP/1.1\r\nHost: x\r\n{extraHeaders}\r\n"));
         using var timeout = new CancellationTokenSource(within);
         var text = new StringBuilder();
         var buffer = new byte[4096];
@@ -147,6 +147,74 @@ public sealed class LeanServerTests
             release.Set();
             foreach (TcpClient client in clients) client.Dispose();
         }
+    }
+
+    [Fact]
+    public async Task Read_ahead_follows_a_grown_buffer_and_cancels_only_the_current_request()
+    {
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var limit = TimeSpan.FromSeconds(10);
+        CancellationToken previous = default;
+        await using Running server = await Running.Start(async http =>
+        {
+            if (http.Request.Path != "/wait")
+            {
+                previous = http.RequestAborted;
+                await Hello(http);
+                return;
+            }
+            using var registration = http.RequestAborted.Register(() => gone.TrySetResult());
+            waiting.TrySetResult();
+            await gone.Task.WaitAsync(limit);
+        });
+        using TcpClient client = await server.Connect();
+        Assert.EndsWith("Hello /first", await Ask(client, "/first", limit));
+        string large = "X-Padding: " + new string('a', 9000) + "\r\n";
+        Assert.EndsWith("Hello /large", await Ask(client, "/large", limit, large));
+        for (int i = 0; i < 32; i++)
+            Assert.EndsWith("Hello /" + i, await Ask(client, "/" + i, limit));
+        await client.GetStream().WriteAsync("GET /wait HTTP/1.1\r\nHost: x\r\n\r\n"u8.ToArray());
+        await waiting.Task.WaitAsync(limit);
+        client.Dispose();
+        await gone.Task.WaitAsync(limit);
+        Assert.False(previous.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task A_slow_reader_receives_the_whole_body_and_does_not_delay_other_clients()
+    {
+        byte[] body = new byte[6 * 1024 * 1024];
+        new Random(42).NextBytes(body);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using Running server = await Running.Start(async http =>
+        {
+            if (http.Request.Path != "/big") { await Hello(http); return; }
+            http.Response.ContentLength = body.Length;
+            started.TrySetResult();
+            await http.Response.Body.WriteAsync(body);
+        });
+        using TcpClient slow = await server.Connect();
+        slow.ReceiveBufferSize = 128 * 1024;
+        var limit = TimeSpan.FromSeconds(10);
+        Assert.EndsWith("Hello /first", await Ask(slow, "/first", limit));
+        NetworkStream stream = slow.GetStream();
+        await stream.WriteAsync("GET /big HTTP/1.1\r\nHost: x\r\n\r\n"u8.ToArray());
+        await started.Task.WaitAsync(limit);
+        using TcpClient other = await server.Connect();
+        Assert.EndsWith("Hello /other", await Ask(other, "/other", limit));
+        using var timeout = new CancellationTokenSource(limit);
+        byte[] received = new byte[body.Length + 4096];
+        int used = 0, end;
+        while ((end = received.AsSpan(0, used).IndexOf("\r\n\r\n"u8)) < 0)
+        {
+            int count = await stream.ReadAsync(received.AsMemory(used, 4096 - used), timeout.Token);
+            Assert.True(count > 0);
+            used += count;
+        }
+        await stream.ReadExactlyAsync(received.AsMemory(used, end + 4 + body.Length - used), timeout.Token);
+        Assert.True(received.AsSpan(end + 4, body.Length).SequenceEqual(body));
+        Assert.EndsWith("Hello /last", await Ask(slow, "/last", limit));
     }
 
     [Fact]
