@@ -44,10 +44,17 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/scripts/merge-last.sh
           sparse-checkout-cone-mode: false
-      - env:
+      - id: holds
+        env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         # The pull request that adds this workflow runs it before master has the script.
         run: |
           if [ ! -f .github/scripts/merge-last.sh ]; then echo "master has no merge-last.sh yet"; exit 0; fi
           .github/scripts/merge-last.sh
+      - name: Finish a validated release once Merge last clears
+        if: steps.holds.outputs.release == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: orimovo/mergify-config/release@main
+        with:
+          direct-release: resume
+          token: ${{ secrets.PR_UPDATE_TOKEN }}
