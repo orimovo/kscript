@@ -875,6 +875,7 @@
 "XP488E8rfNMFGl_OSz3Rl3":"Una imagen (PNG o JPEG) con pie de foto. Las figuras con pie se numeran.",
 "XPjR52wOZiQmZQQBuMxRKx":"Un sitemap XML para una lista explícita de rutas públicas, con el origen HTTP o HTTPS indicado.",
 "XR2G6jsMUgJzStpvU6Th5K":"<a href=\"../reference/methods/fn.html\">fn</a>",
+"XRAS2Ps6TTGKByarv23vvr":"una de estas palabras: <code>&#39;hex&#39;|base64url</code>",
 "XTenSS90WXbHmx91Oq0nDk":"Opciones",
 "XUVj52d2Y5przr5YqkjQUQ":"Da a action uso exclusivo de la conexión y devuelve su resultado. Si action lanza un error, la conexión se cierra.",
 "XV1FmE6Fhf9sGed3eYJSUT":"<code>items</code> <span class=\"req\">obligatorio</span>",

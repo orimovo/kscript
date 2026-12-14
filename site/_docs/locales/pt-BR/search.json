@@ -4130,6 +4130,7 @@
 "vRX7o7amduDWGtOLQ0V40h":"A pasta para arquivos temporários.",
 "vRdOwF95xwVhE0lXDN_zXF":"request.form",
 "vTtWy3ADHAkqQfKzKvSekz":"Searchable",
+"vU1_KsDJmiFW1XauSJKvAE":"O HMAC do texto com uma chave secreta. Por padrão, usa SHA-256 e o formato hexadecimal. Use format: base64url para obter base64 sem preenchimento adequado para URLs. Compare as assinaturas com @secure_equals().",
 "vUK0oxnGNj2Vjg5sbMNWBw":"kscript make schedule",
 "vVm-c9g4zq62tKjL90I7Gk":"métodos de domain",
 "vWabp06B6xwX56TVztaNpm":"list->contains()",

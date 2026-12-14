@@ -1178,6 +1178,7 @@
 "FuKF3v5mm3FYa_pROvg44D":"KSCRIPT_LIVE_RELOAD",
 "FudgvZk4SDynTvRd339v85":"kscript fmt",
 "Fwq82reRvGp0T0pJpp39be":"@graph()",
+"FxYwZ1aANOeWLgNZocZX3h":"HMAC del testo con una chiave segreta. Per impostazione predefinita usa SHA-256 e il formato esadecimale. Usa format: base64url per ottenere base64 adatto agli URL senza riempimento. Confronta le firme con @secure_equals().",
 "FzPYYAIpV1riS2Kedy-s_i":"type->schema()",
 "Fztr9EWaqPgCbtRNjMaugC":"http_response->with_status()",
 "G-xSeuoibaoEcVGTgdoix7":"kscript make window",

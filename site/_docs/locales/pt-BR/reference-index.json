@@ -675,6 +675,7 @@
 "ep2Mdv7jv-YqS42Ac8SjbK":"método de search_index",
 "euUePdw9cr3HBkLKSZ8GWB":"Um token do GitHub que kscript update e kscript ide install enviam com suas requisições, para que não fiquem limitadas da forma como…",
 "ewyr6kPXaVY0xmKvC5pZ7W":"Um valor de arquivo para o caminho unido. As partes podem ser argumentos separados ou uma lista, como em $dir->join(['a', 'b.txt']).",
+"f2HZ0ddcHyiwqyDFO06Vt9":"O HMAC do texto com uma chave secreta. Por padrão, usa SHA-256 e o formato hexadecimal.…",
 "fG78P1M2zjw5uxQsTV1-kx":"Os campos numa linha, como os params de fn: user_id: int, email: email . Jobs maiores listam um por linha.",
 "fJ-HHPVbGpiUn8J8LvnuR7":"Um script que não pode ser lido: sintaxe incorreta, um elemento desconhecido ou fora do lugar.",
 "fKu_W6lS5hYt3EfF3ff274":"Imprime seu texto. { expr } insere um valor; $name e $name->method() funcionam diretamente.",

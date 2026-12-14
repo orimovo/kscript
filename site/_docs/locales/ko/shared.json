@@ -507,6 +507,7 @@
 "I3ab4cStSfct9-R9wY1mVn":"<a href=\"../../reference/methods/hex.html\">hex</a>",
 "I6LNzVi6R3d8WrBzd6dKGP":"<a href=\"../../reference/methods/password.html\">password</a>",
 "I6uK4HsNMoEIeZVkpGc2cE":" 두 정수의 최소공배수이며, 크기에 상관없이 정확합니다. @lcm(4, 6)은 12입니다.",
+"I81JpgBZqNhtPio8PRnHkS":"다음 단어 중 하나: <code>&#39;hex&#39;|base64url</code>",
 "IB0ix6-y1HhEtbstF8R8tr":"<a href=\"../guide/text.html\">텍스트</a>",
 "IFYDmm4t_Yw57JdRsE3lWO":"<a href=\"../../guide/editor.html\">편집기</a>",
 "IFzi8f2fFeXp61_T4OY25R":"fn(value, key)가 참인 첫 번째 항목을 { key, value } 형태로 반환하며, 없으면 null입니다.",

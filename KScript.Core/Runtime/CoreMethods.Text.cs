@@ -41,18 +41,105 @@ namespace KScript.Runtime
             _ => SHA256.HashData(Encoding.UTF8.GetBytes(text)),
         }).ToLowerInvariant();
 
+        internal static bool SecureEquals(string left, string right)
+        {
+            // Always compare the same width, even for unequal lengths. A length
+            // byte distinguishes padding from embedded NULs. Longer inputs use
+            // a separate tag so a literal cannot be mistaken for their digest.
+            Span<byte> a = stackalloc byte[65];
+            try
+            {
+                WriteCredential(left, a);
+                return SecureEquals(a, right);
+            }
+            finally { CryptographicOperations.ZeroMemory(a); }
+        }
+
+        internal static bool SecureEquals(ReadOnlySpan<byte> credential, ReadOnlySpan<char> right)
+        {
+            Span<byte> b = stackalloc byte[65];
+            try
+            {
+                WriteCredential(right, b);
+                return CryptographicOperations.FixedTimeEquals(credential, b);
+            }
+            finally { CryptographicOperations.ZeroMemory(b); }
+        }
+
+        private static void WriteCredential(ReadOnlySpan<char> text, Span<byte> destination)
+        {
+            destination.Clear();
+            if (text.Length < destination.Length && Encoding.UTF8.GetByteCount(text) < destination.Length)
+            {
+                destination[0] = (byte)Encoding.UTF8.GetBytes(text, destination[1..]);
+                return;
+            }
+            destination[0] = byte.MaxValue;
+            // Keep short credentials off the managed heap and bound stack use for large input.
+            Span<byte> bytes = text.Length <= 128 ? stackalloc byte[Encoding.UTF8.GetMaxByteCount(text.Length)]
+                : new byte[Encoding.UTF8.GetByteCount(text)];
+            int length = Encoding.UTF8.GetBytes(text, bytes);
+            try { SHA256.HashData(bytes[..length], destination[1..]); }
+            finally { CryptographicOperations.ZeroMemory(bytes[..length]); }
+        }
+
         private static string Hmac(CallContext c, string text, string algorithm)
         {
             if (c.Arg(0) == null) throw c.Error("->hmac() needs a key, such as $config.webhooks.secret.", ErrorTypes.Argument);
-            byte[] key = Encoding.UTF8.GetBytes(Values.ToStr(c.Arg(0)));
-            byte[] data = Encoding.UTF8.GetBytes(text);
-            return Convert.ToHexString(algorithm switch
+            return HmacText(text, Values.ToStr(c.Arg(0)), algorithm, c.Str(2, "hex"), c);
+        }
+
+        internal static string HmacText(string text, string secret, string algorithm, string format, CallContext c)
+        {
+            Span<byte> buffer = stackalloc byte[HMACSHA512.HashSizeInBytes];
+            int written = ComputeHmac(text, secret, algorithm, buffer, c);
+            var digest = buffer[..written];
+            return format switch
             {
-                "sha1" => HMACSHA1.HashData(key, data),
-                "sha512" => HMACSHA512.HashData(key, data),
-                "sha256" => HMACSHA256.HashData(key, data),
-                _ => throw c.Error($"->hmac() algorithm must be sha256, sha1 or sha512, not '{algorithm}'.", ErrorTypes.Argument),
-            }).ToLowerInvariant();
+                "hex" => Convert.ToHexStringLower(digest),
+                "base64url" => System.Buffers.Text.Base64Url.EncodeToString(digest),
+                _ => throw c.Error("->hmac() format must be hex or base64url.", ErrorTypes.Argument),
+            };
+        }
+
+        // Use exactly the same length-tagged, zero-padded representation as
+        // WriteCredential. Comparing encoded bytes preserves canonical spelling.
+        internal static void WriteHmacCredential(ReadOnlySpan<char> text, string secret, Span<byte> destination)
+        {
+            Span<byte> digest = stackalloc byte[HMACSHA256.HashSizeInBytes];
+            try
+            {
+                ComputeHmac(text, secret, "sha256", digest, null);
+                destination.Clear();
+                destination[0] = (byte)System.Buffers.Text.Base64Url.EncodeToUtf8(digest, destination[1..]);
+            }
+            finally { CryptographicOperations.ZeroMemory(digest); }
+        }
+
+        private static int ComputeHmac(ReadOnlySpan<char> text, string secret, string algorithm, Span<byte> buffer, CallContext c)
+        {
+            Span<byte> key = secret.Length <= 128 ? stackalloc byte[Encoding.UTF8.GetMaxByteCount(secret.Length)]
+                : new byte[Encoding.UTF8.GetByteCount(secret)];
+            Span<byte> data = text.Length <= 256 ? stackalloc byte[Encoding.UTF8.GetMaxByteCount(text.Length)]
+                : new byte[Encoding.UTF8.GetByteCount(text)];
+            int written;
+            try
+            {
+                key = key[..Encoding.UTF8.GetBytes(secret, key)];
+                data = data[..Encoding.UTF8.GetBytes(text, data)];
+                written = algorithm switch
+                {
+                    "sha1" => HMACSHA1.HashData(key, data, buffer),
+                    "sha512" => HMACSHA512.HashData(key, data, buffer),
+                    "sha256" => HMACSHA256.HashData(key, data, buffer),
+                    _ => throw c.Error($"->hmac() algorithm must be sha256, sha1 or sha512, not '{algorithm}'.", ErrorTypes.Argument),
+                };
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(key);
+            }
+            return written;
         }
 
         /// <summary>Text cut into lines of at most width characters, breaking between words. A word longer than a line keeps its own line. Existing line breaks stay.</summary>
@@ -95,7 +182,7 @@ namespace KScript.Runtime
             string s = KType.String;
             p.Method(s, "sha1", "", "The SHA-1 hash of the text, in hex. Use it only where another system asks for SHA-1.", s, (t, c) => Hash(S(t), "sha1"));
             p.Method(s, "sha512", "", "The SHA-512 hash of the text, in hex.", s, (t, c) => Hash(S(t), "sha512"));
-            p.Method(s, "hmac", "key, algorithm?: sha256|sha1|sha512", "The HMAC of the text with a secret key, in hex (SHA-256 by default), as webhook signatures are made. Compare signatures with @secure_equals().", s,
+            p.Method(s, "hmac", "key, algorithm?: sha256|sha1|sha512, format?: 'hex'|base64url", "The HMAC of the text with a secret key. Defaults to SHA-256 and hex. Use format: base64url for unpadded URL-safe base64. Compare signatures with @secure_equals().", s,
                 (t, c) => Hmac(c, S(t), c.Str(1, "sha256")));
 
             p.Method(s, "case", "style: snake|kebab|camel|pascal", "The text as an identifier in one style: 'User ID'->case(snake) is user_id, kebab gives user-id, camel userId and pascal UserId.", s, (t, c) => c.Str(0) switch
@@ -140,9 +227,7 @@ namespace KScript.Runtime
             p.Command("secure_equals", "a: string, b: string", "True when two secrets, such as a webhook signature and the one you worked out, are the same. Takes the same time however much of them matches, so it gives nothing away.", KType.Bool, c =>
             {
                 if (c.Arg(0) == null || c.Arg(1) == null) return false;
-                byte[] a = SHA256.HashData(Encoding.UTF8.GetBytes(Values.ToStr(c.Arg(0))));
-                byte[] b = SHA256.HashData(Encoding.UTF8.GetBytes(Values.ToStr(c.Arg(1))));
-                return CryptographicOperations.FixedTimeEquals(a, b);
+                return SecureEquals(Values.ToStr(c.Arg(0)), Values.ToStr(c.Arg(1)));
             }, "@secure_equals('payload'->hmac('secret'), 'payload'->hmac('secret'))");
             p.Command("escape_regex", "text: string", "Text with every character that means something in a regular expression escaped, so it matches only itself: build a pattern from what a user typed.", KType.String,
                 c => Regex.Escape(c.Str(0)), "'Price: $5 (each)'->matches(@escape_regex('$5 ('))");

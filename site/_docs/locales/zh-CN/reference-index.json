@@ -826,6 +826,7 @@
 "olmQ0n1VH07W21f8Hx17Sg":"相对于站点的文件夹,用于存放用户、会话和令牌。默认存放在应用的数据与状态目录中",
 "opOf-EfzJxh4num7r1LamL":"KScript.Auth 中的 mixin",
 "p1AhGmYoFV3PoiQlSTlDIp":"fn的方法",
+"p6Z-oJyuax7MwXm1Jpgybt":"用密钥计算文本的 HMAC。默认使用 SHA-256，结果为十六进制。…",
 "p8mnL4NDCyUhhXh0uneJjy":"与 @write() 一样将值写入文件(文本按原样写入,列表和映射按扩展名所指定的格式写入)…",
 "p9L9xFYZkcofu6tRL7kCV_":"enum 的选项",
 "pDpEs207VRKct5NcGUGx2f":"socket 的方法",

@@ -12,6 +12,7 @@
 "-qe5pr0MKJMhWJAYSoejHV":"スケジュールのタスクです。実行タイミング（cron または every）と処理内容（job：キューに送信、run：実行）を指定します。",
 "-sW1148vRp0YjP1mdN80jW":"ファイルのすべてのバイトを base64 の値として返します。まだ存在しない場合は default（null）を返します。",
 "-wlEadODJ0IaHiqycSk57d":"文、書式は name: type",
+"-z-vxZyDhSrPmA7_oIHDPZ":"秘密鍵で計算したテキストの HMAC です。既定では SHA-256 を使い、16 進数で返します。…",
 "04ntg0A82zYnU42Bsicx8_":"条件が真でない限りテストを失敗させます。比較が失敗した場合は、両辺の値を表示します。message は…",
 "05yC8ZhmL1xcnw8Z-UgFbS":"カードの支払い方法です。",
 "0BhXYQlmT_-FJlgrDPIuPG":"WebSocket ルートです。ブラウザーは new WebSocket(&#39;ws://...&#39;) でそのパスに接続します。open: はクライアントの…",

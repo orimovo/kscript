@@ -33,6 +33,7 @@ namespace KScript.Runtime
         /// </summary>
         private sealed class Shared
         {
+            internal const int MaxDelayMs = 100;
             // One a thread: every request's deadline links to its timer's token, and requests on all the threads linking
             // to one token wait on one another for its lock.
             [ThreadStatic] private static Shared latest;
@@ -54,13 +55,18 @@ namespace KScript.Runtime
                 Shared shared = latest;
                 if (shared == null || shared.limit != limit || now >= shared.openUntil)
                 {
-                    long width = Math.Clamp((long)limit.TotalMilliseconds / 16, 1, 100);
+                    long width = Math.Clamp((long)limit.TotalMilliseconds / 16, 1, MaxDelayMs);
                     shared = new Shared(limit, now, width);
                     latest = shared;
                 }
                 return shared.source.Token;
             }
         }
+
+        // Reuse a shorter request deadline only when its cancellation reaches this
+        // exact operation. Include the full shared timer window in the comparison.
+        internal bool Covers(CancellationToken token, TimeSpan timeout) =>
+            !disposed && token == Token && timeout - Limit >= TimeSpan.FromMilliseconds(Shared.MaxDelayMs);
 
         /// <summary>How long the request may run.</summary>
         public TimeSpan Limit { get; }

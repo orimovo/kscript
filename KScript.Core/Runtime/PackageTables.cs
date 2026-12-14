@@ -50,6 +50,11 @@ namespace KScript.Runtime
 
         public Dictionary<string, CommandDefinition> Commands => Registered.Commands;
         public Dictionary<string, MethodDefinition> Methods => Registered.Methods;
+
+        // Along a module's import chain, replacing a method invalidates call sites
+        // even when the number of methods stays the same. Copies retain the version.
+        public int MethodVersion { get; private set; }
+
         public Dictionary<string, ValueFieldDefinition> Fields => Registered.Fields;
         public readonly Dictionary<string, VariableDefinition> Variables;
         public readonly Dictionary<string, EchoFormatter> EchoFormats;
@@ -63,6 +68,7 @@ namespace KScript.Runtime
         private PackageTables(PackageTables from, bool shared, bool commandsOnly = false)
         {
             bindings = new Bindings(from?.Registered, commandsOnly);
+            MethodVersion = from?.MethodVersion ?? 0;
             if (commandsOnly)
             {
                 // Both snapshots are shared and immutable. Adding commands leaves the other names intact.
@@ -87,6 +93,7 @@ namespace KScript.Runtime
             next = new();
             core.AddStatementsTo(this);
             this.core = core;
+            MethodVersion = 1;
         }
 
         // Register core before a host package can inspect it or override any of its bindings.
@@ -138,6 +145,7 @@ namespace KScript.Runtime
             }
             foreach (var e in package.Elements) Elements[e.Key] = e.Value;
             foreach (MethodDefinition m in package.Methods) Methods[m.Receiver + ":" + m.Name] = m;
+            if (package.Methods.Count != 0) MethodVersion++;
             foreach (ValueFieldDefinition f in package.Fields) Fields[f.Receiver + ":" + f.Name] = f;
             foreach (var v in package.Variables) Variables[v.Key] = v.Value;
             foreach (var f in package.EchoFormats) EchoFormats[f.Key] = f.Value;

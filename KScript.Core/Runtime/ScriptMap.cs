@@ -19,7 +19,13 @@ namespace KScript
         internal const int IndexFrom = 16;
 
         private string[] keys;
-        private object[] values;
+        private object storage;
+        private bool inlineRow;
+        private object[] values
+        {
+            get => (object[])storage;
+            set => storage = value;
+        }
         private int count;
         private int version;
 
@@ -29,11 +35,41 @@ namespace KScript
         /// </summary>
         private int scans;
 
-        /// <summary>Where each name is in the arrays, once there are more than <see cref="IndexFrom"/> of them.</summary>
-        private Dictionary<string, int> index;
+        // A map needs just two references besides its names. For an inline row,
+        // they are the first and second values. For a regular map they hold the
+        // values array and optional comparer. A large map keeps its comparer
+        // on its index instead, restoring it when the index is dropped.
+        private object lookup;
+        private sealed class NameIndex(int capacity, IEqualityComparer<string> custom)
+            : Dictionary<string, int>(capacity, custom)
+        {
+            internal readonly IEqualityComparer<string> Custom = custom;
+        }
 
-        /// <summary>The comparer given, or null for plain ordinal names (looked up without one).</summary>
-        private readonly IEqualityComparer<string> comparer;
+        private NameIndex index => inlineRow ? null : lookup as NameIndex;
+        private IEqualityComparer<string> comparer => inlineRow ? null :
+            lookup switch
+            {
+                null => null,
+                NameIndex names => names.Custom,
+                var custom => (IEqualityComparer<string>)custom,
+            };
+
+        internal static ScriptMap WithInlineRow(string[] names, object first, object second = null)
+        {
+            Debug.Assert(names.Length is 1 or 2);
+            return new ScriptMap(names, null, names.Length) { inlineRow = true, storage = first, lookup = second };
+        }
+
+        private void PromoteRow(int capacity)
+        {
+            var array = new object[capacity];
+            array[0] = storage;
+            if (count == 2) array[1] = lookup;
+            lookup = null;
+            inlineRow = false;
+            values = array;
+        }
 
         public ScriptMap()
         {
@@ -56,7 +92,7 @@ namespace KScript
         internal static ScriptMap WithSharedNames(string[] names, object[] values) => new ScriptMap(names, values, names.Length);
 
         internal static ScriptMap WithSharedNames(string[] names, object[] values, bool listLiterals) =>
-            new ScriptMap(names, values, names.Length) { listLiterals = listLiterals };
+            new ScriptMap(names, values, names.Length) { deferredValues = listLiterals };
 
         /// <summary>
         /// A map holding the first <paramref name="count"/> of <paramref name="names"/>, sharing the array: the names
@@ -64,7 +100,8 @@ namespace KScript
         /// (the server's request map: the fields it fills later are always the same). <paramref name="values"/> is as
         /// long as <paramref name="names"/>.
         /// </summary>
-        internal static ScriptMap WithSharedNames(string[] names, object[] values, int count) => new ScriptMap(names, values, count);
+        internal static ScriptMap WithSharedNames(string[] names, object[] values, int count, bool deferredValues = false) =>
+            new ScriptMap(names, values, count) { deferredValues = deferredValues };
 
         /// <summary>
         /// A copy that shares this map's names array (neither writes it again: a change to the names takes a copy
@@ -73,6 +110,7 @@ namespace KScript
         internal ScriptMap CopySharingNames()
         {
             if (comparer != null || index != null) return new ScriptMap(this, comparer);
+            if (inlineRow) return WithInlineRow(keys, storage, lookup);
             namesShared = true;
             object[] copied = new object[keys.Length];
             CopyValuesTo(copied, 0);
@@ -89,7 +127,7 @@ namespace KScript
 
         /// <summary>True while <see cref="keys"/> is another map's or a literal's (see <see cref="WithSharedNames"/>).</summary>
         private bool namesShared;
-        private bool listLiterals;
+        private bool deferredValues;
 
         /// <summary>
         /// The names array while this map shares it (see <see cref="WithSharedNames"/>), else null. Every map that
@@ -101,6 +139,14 @@ namespace KScript
         /// <summary>The value at <paramref name="at"/> in <see cref="SharedNames"/>: null when this map doesn't hold that name (yet).</summary>
         internal object SharedValue(int at) => (uint)at < (uint)count ? ValueAt(at) : null;
 
+        /// <summary>Share a complete set of column names with subsequent rows, copying on mutation.</summary>
+        internal string[] ShareColumnNames()
+        {
+            if (count != keys.Length || comparer != null) return null;
+            namesShared = true;
+            return keys;
+        }
+
         /// <summary>Gives the map names it may write, before an in-place change to them.</summary>
         private void OwnNames()
         {
@@ -109,9 +155,9 @@ namespace KScript
             namesShared = false;
         }
 
-        public ScriptMap(IEqualityComparer<string> comparer) : this() => this.comparer = Plain(comparer) ? null : comparer;
+        public ScriptMap(IEqualityComparer<string> comparer) : this() => lookup = Plain(comparer) ? null : comparer;
 
-        public ScriptMap(int capacity, IEqualityComparer<string> comparer) : this(capacity) => this.comparer = Plain(comparer) ? null : comparer;
+        public ScriptMap(int capacity, IEqualityComparer<string> comparer) : this(capacity) => lookup = Plain(comparer) ? null : comparer;
 
         public ScriptMap(IEnumerable<KeyValuePair<string, object>> entries) : this(entries, null)
         {
@@ -157,12 +203,7 @@ namespace KScript
             set
             {
                 int at = Find(key);
-                if (at >= 0)
-                {
-                    values[at] = value;
-                    return;
-                }
-                Append(key, value);
+                StoreAt(at, key, value);
             }
         }
 
@@ -208,7 +249,9 @@ namespace KScript
         internal void StoreAt(int at, string key, object value)
         {
             if (at < 0) Append(key, value);
-            else values[at] = value;
+            else if (!inlineRow) values[at] = value;
+            else if (at == 0) storage = value;
+            else lookup = value;
         }
 
         private void Append(string key, object value)
@@ -234,14 +277,23 @@ namespace KScript
                 return;
             }
             Array.Resize(ref keys, size);
-            Array.Resize(ref values, size);
+            if (inlineRow) PromoteRow(size);
+            else ResizeValues(size);
             namesShared = false;
+        }
+
+        private void ResizeValues(int size)
+        {
+            var array = values;
+            Array.Resize(ref array, size);
+            values = array;
         }
 
         private void BuildIndex()
         {
-            index = new Dictionary<string, int>(Math.Max(count * 2, IndexFrom * 2), comparer);
-            for (int i = 0; i < count; i++) index[keys[i]] = i;
+            var built = new NameIndex(Math.Max(count * 2, IndexFrom * 2), comparer);
+            for (int i = 0; i < count; i++) built[keys[i]] = i;
+            lookup = built;
         }
 
         public void Add(string key, object value)
@@ -313,6 +365,7 @@ namespace KScript
 
         private void RemoveAt(int at)
         {
+            if (inlineRow) PromoteRow(keys.Length);
             OwnNames();
             string key = keys[at];
             count--;
@@ -327,7 +380,7 @@ namespace KScript
             if (index == null) return;
             if (count <= IndexFrom)
             {
-                index = null;
+                lookup = comparer;
                 return;
             }
             index.Remove(key);
@@ -339,14 +392,22 @@ namespace KScript
             if (count == 0) return;
             if (namesShared)
             {
+                if (inlineRow)
+                {
+                    lookup = null;
+                    inlineRow = false;
+                }
                 keys = Array.Empty<string>();
                 values = Array.Empty<object>();
                 namesShared = false;
             }
-            Array.Clear(keys, 0, count);
-            Array.Clear(values, 0, count);
+            else
+            {
+                Array.Clear(keys, 0, count);
+                Array.Clear(values, 0, count);
+            }
             count = 0;
-            index = null;
+            lookup = comparer;
             version++;
         }
 
@@ -363,18 +424,61 @@ namespace KScript
         {
             if (count == keys.Length) return;
             Array.Resize(ref keys, count);
-            Array.Resize(ref values, count);
+            ResizeValues(count);
         }
 
         /// <summary>The name and the value at a place in the map's order (for callers that walk it by position).</summary>
         internal string KeyAt(int at) => keys[at];
 
+        internal abstract class DeferredValue
+        {
+            internal abstract object Materialize();
+        }
+
+        // A nested field can be read without publishing the mutable map.
+        // Only the interpreter and trusted request readers see the snapshot.
+        internal abstract class DeferredMap : DeferredValue
+        {
+            internal abstract object ReadField(string name);
+        }
+
+        internal object MemberReceiver(string name)
+        {
+            int at = Find(name);
+            if (at < 0) return null;
+            if (deferredValues && values[at] is DeferredMap map) return map;
+            return ValueAt(at);
+        }
+
+        private sealed class EmptyMapTemplate : DeferredMap
+        {
+            internal override object ReadField(string name) => null;
+            internal override ScriptMap Materialize() => new ScriptMap();
+        }
+
+        internal static readonly DeferredValue EmptyMap = new EmptyMapTemplate();
+
+        internal void SetDeferred(string key, DeferredValue template)
+        {
+            if (inlineRow) PromoteRow(keys.Length);
+            deferredValues = true;
+            this[key] = template;
+        }
+
+        // Request binding can skip an untouched empty map when it only needs to inspect its entries.
+        internal object ReadUnlessEmptyMap(string key, object empty = null)
+        {
+            int at = Find(key);
+            if (at < 0) throw new KeyNotFoundException($"The given key '{key}' was not present in the dictionary.");
+            return deferredValues && ReferenceEquals(values[at], EmptyMap) ? empty : ValueAt(at);
+        }
+
         // Each row of a compiled map literal can refer to the same list of constant scalar values until
         // a caller reads the field. Public reads always return a separate, stable list for each map.
-        internal sealed class ListLiteral(List<object> template)
+        internal sealed class ListLiteral(List<object> template) : DeferredValue
         {
             private string json;
-            internal List<object> Materialize() => new List<object>(template);
+            internal override List<object> Materialize() => new List<object>(template);
 
             // An empty string means the compact writer needs its usual fallback (for example, to escape text).
             internal string CompactJson => json ??= Runtime.Values.CompactListFragment(template) ?? string.Empty;
@@ -383,22 +487,36 @@ namespace KScript
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal object ValueAt(int at)
         {
+            if (inlineRow)
+            {
+                if ((uint)at >= (uint)count) throw new IndexOutOfRangeException();
+                return at == 0 ? storage : lookup;
+            }
             ref object slot = ref values[at];
             object value = slot;
-            return listLiterals && value is ListLiteral literal ? Materialize(ref slot, literal) : value;
+            return deferredValues && value is DeferredValue literal ? Materialize(ref slot, literal) : value;
         }
 
-        private static object Materialize(ref object slot, ListLiteral literal)
+        private static object Materialize(ref object slot, DeferredValue literal)
         {
-            List<object> list = literal.Materialize();
-            object seen = Interlocked.CompareExchange(ref slot, list, literal);
-            return ReferenceEquals(seen, literal) ? list : seen;
+            object made = literal.Materialize();
+            object seen = Interlocked.CompareExchange(ref slot, made, literal);
+            return ReferenceEquals(seen, literal) ? made : seen;
         }
 
         private void CopyValuesTo(object[] array, int at)
         {
-            // A shallow copy must share the original row's materialized list, including through the .NET API.
-            if (listLiterals)
+            if (inlineRow)
+            {
+                ArgumentNullException.ThrowIfNull(array);
+                ArgumentOutOfRangeException.ThrowIfNegative(at);
+                if (array.Length - at < count) throw new ArgumentException("The array is too small.", nameof(array));
+                array[at] = storage;
+                if (count == 2) array[at + 1] = lookup;
+                return;
+            }
+            // A shallow copy must share the original map's materialized fields, including through the .NET API.
+            if (deferredValues)
                 for (int i = 0; i < count; i++) _ = ValueAt(i);
             Array.Copy(values, 0, array, at, count);
         }
@@ -476,7 +594,7 @@ namespace KScript
                 map.ThrowIfChanged(version);
                 if (at < map.count)
                 {
-                    current = new KeyValuePair<string, object>(map.keys[at], forJson ? map.values[at] : map.ValueAt(at));
+                    current = new KeyValuePair<string, object>(map.keys[at], forJson && map.deferredValues && map.values[at] is ListLiteral list ? list : map.ValueAt(at));
                     at++;
                     return true;
                 }

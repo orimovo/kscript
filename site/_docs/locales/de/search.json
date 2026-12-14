@@ -3214,6 +3214,7 @@
 "hseM0ogfmG_AVt9oSjiZY_":"Ändert den Statuscode und gibt die Antwort zurück.",
 "htMz4nayWSdCRrw8aWPAtL":"Der Tag des Jahres, 1 bis 366.",
 "hu8Y07F0lsgSAkyOe1LPVp":"@random_bytes()",
+"huwqor66RlPjO4Tj--925W":"Der HMAC des Textes mit einem geheimen Schlüssel. Standardmäßig werden SHA-256 und Hexadezimaldarstellung verwendet. Mit format: base64url erhältst du URL-sicheres Base64 ohne Auffüllzeichen. Vergleiche Signaturen mit @secure_equals().",
 "hwF7iYJP2chpnYcaZkOFJH":"@document()",
 "hwSFnR7Wc2pJ7gzgj-05RP":"Schrägstrich-Pfade",
 "hw_CW7xkziSS07VmCx2rcz":"delete:",
