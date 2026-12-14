@@ -170,14 +170,49 @@ namespace KScript.Data
     /// <summary>A statement ready to run: its SQL and its parameters in order.</summary>
     internal sealed class SqlStatement
     {
-        public SqlStatement(string text, IReadOnlyList<object> parameters)
+        internal SqlTemplate Template { get; init; }
+        internal string PositionalText { get; }
+
+        public SqlStatement(string text, IReadOnlyList<object> parameters, string positionalText = null)
         {
+            PositionalText = positionalText;
             Text = text;
-            Parameters = parameters;
+            firstOrParameters = parameters;
+        }
+
+        // An explicit count distinguishes a bound null from an absent argument.
+        // Retain the original list for callers that reuse and edit a statement.
+        private readonly int inlineCount;
+        private readonly object firstOrParameters;
+        private readonly object second;
+
+        internal SqlStatement(string text, string positionalText, int count, object first, object second)
+        {
+            System.Diagnostics.Debug.Assert(count is 1 or 2);
+            Text = text;
+            PositionalText = positionalText;
+            inlineCount = count;
+            firstOrParameters = first;
+            this.second = second;
         }
 
         public string Text { get; }
-        public IReadOnlyList<object> Parameters { get; }
+        internal int ParameterCount => inlineCount != 0 ? inlineCount : ((IReadOnlyList<object>)firstOrParameters).Count;
+
+        internal object ParameterAt(int index)
+        {
+            if (inlineCount == 0) return ((IReadOnlyList<object>)firstOrParameters)[index];
+            if ((uint)index >= (uint)inlineCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return index == 0 ? firstOrParameters : second;
+        }
+
+        // Only consumers that explicitly request a collection need an array.
+        public IReadOnlyList<object> Parameters => inlineCount switch
+        {
+            1 => new object[] { firstOrParameters },
+            2 => new object[] { firstOrParameters, second },
+            _ => (IReadOnlyList<object>)firstOrParameters,
+        };
 
         public override string ToString() => Text;
     }

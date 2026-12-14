@@ -910,6 +910,15 @@ public sealed class DataQueryTests : DataFixture
 public sealed class DataSqlTests : DataFixture
 {
     [Fact]
+    public void SqlListsBindParametersBeyondTheCachedNames()
+    {
+        Assert.Equal(new[] { "65" }, Lines("""
+            $ids = (1..=65)->map(fn(id) => $id)
+            echo @sql("select 65 as n where 65 in {$ids}")[0].n
+            """));
+    }
+
+    [Fact]
     public void RepeatedSqlDoesNotGrowTheSharedScriptParseCache()
     {
         var interpreter = new Interpreter(KScriptHost.ForText(new StringWriter()));
@@ -960,11 +969,13 @@ public sealed class DataSqlTests : DataFixture
             echo $rows[0].x
             echo $rows[1].x
             $rows = @sql('select 1 as x union all select 2 union all select 3')
+            $rows[0].other = 42
+            echo $rows[1].other ?? 'missing'
             $rows[1].extra = 99
             echo $rows[2].x
             echo $rows[2].extra ?? 'missing'
             """);
-        Assert.Equal(new[] { "2", "4", "3", "missing" }, lines);
+        Assert.Equal(new[] { "2", "4", "missing", "3", "missing" }, lines);
     }
 
     [Fact]

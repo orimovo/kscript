@@ -12,7 +12,7 @@ namespace KScript.Data
     /// KScript.Data: <c>model</c> declarations, a query builder whose conditions are lambdas compiled to SQL,
     /// transactions, and raw SQL whose <c>{ }</c> values are always parameters. SQLite is the database.
     /// </summary>
-    public sealed partial class DataPackage : KScriptPackage
+    public sealed partial class DataPackage : KScriptPackage, IRequestSql
     {
         /// <summary>The project-relative SQLite file used when no database connection is configured.</summary>
         public const string DefaultDatabaseFile = DatabaseSettings.DefaultFile;
@@ -524,14 +524,42 @@ namespace KScript.Data
         /// </summary>
         internal static SqlStatement Bind(CallContext call, string sql, Dialect dialect)
         {
-            if (!sql.Contains('{') && !sql.Contains("}}", StringComparison.Ordinal))
+            // A literal PostgreSQL query still benefits from the template's
+            // schema-checked result plan. Other providers keep the direct path.
+            if (dialect is not PostgresDialect && !sql.Contains('{') && !sql.Contains("}}", StringComparison.Ordinal))
                 return new SqlStatement(sql, Array.Empty<object>());
             return dialect.Template(sql).Bind(call);
+        }
+
+        bool IRequestSql.HandlesSql(CommandDefinition command) =>
+            command.Name == "sql" && command.AsyncHandler == RunSqlAsync;
+
+        private static ValueTask<object> RunSqlAsync(CallContext c)
+        {
+            if (c.Count == 1 && c.Named.Count == 0 && c.Arg(0) is string text)
+            {
+                Database db = Database.For(c);
+                return db.RunAsync(c.Interpreter, Bind(c, text, db.Dialect), readsFirst: c.Site?.ReadsFirst == true);
+            }
+            string connection = c.Arg(2, "connection") is object name ? Word(name, "connection") : null;
+            Database database = Database.For(c, connection);
+            object type = c.Arg(1, "as");
+            var pending = database.RunAsync(c.Interpreter, Bind(c, c.Str(0), database.Dialect),
+                readsFirst: type == null && c.Site?.ReadsFirst == true);
+            return type == null ? pending : MapAsync(c, pending, type);
+
+            static async ValueTask<object> MapAsync(CallContext call, ValueTask<object> pending, object type) =>
+                MapResult(call, await pending, type);
         }
 
         private static object RunSql(CallContext call, Database db, string sql, object type)
         {
             object result = db.Run(call.Interpreter, Bind(call, sql, db.Dialect));
+            return MapResult(call, result, type);
+        }
+
+        private static object MapResult(CallContext call, object result, object type)
+        {
             if (result is not List<object> maps) return result;
             return type == null ? maps : Shapes.MapAs(call.Interpreter, maps, type, "The rows", call.Scope, call.Module);
         }
@@ -561,14 +589,15 @@ namespace KScript.Data
             db.KeepsBareWords = true;
             db.Role = CallableRole.Table;
 
-            CallableInfo sql = p.Command("sql", "text, as?, connection?", "Runs SQL. Each { } in it is worked out and sent as a parameter, never pasted in: `@sql(\"select * from users where email = {$email}\")`. A query gives its rows as maps (or as: a type); anything else gives how many rows it changed.", KType.Any,
+            CommandDefinition sql = p.Command("sql", "text, as?, connection?", "Runs SQL. Each { } in it is worked out and sent as a parameter, never pasted in: `@sql(\"select * from users where email = {$email}\")`. A query gives its rows as maps (or as: a type); anything else gives how many rows it changed.", KType.Any,
                 c =>
                 {
                     string connection = c.Arg(2, "connection") != null ? Word(c.Arg(2, "connection"), "connection") : null;
                     return RunSql(c, Database.For(c, connection), c.Str(0), c.Arg(1, "as"));
-                }).Info;
-            sql.KeepsBareWords = true;
-            sql.Role = CallableRole.Sql;
+                });
+            sql.AsyncHandler = RunSqlAsync;
+            sql.Info.KeepsBareWords = true;
+            sql.Info.Role = CallableRole.Sql;
 
             p.Command("queries", "", "The SQL statements this run has sent, oldest first (the last 1000), each as { sql, bindings, database }. In a test, only the test's own: `expect(@queries(), count_at_most: 4)` catches a page that makes a query per row.", KType.List,
                 c => QueryLog.Of(c.Interpreter));

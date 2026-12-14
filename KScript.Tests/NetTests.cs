@@ -37,6 +37,115 @@ public sealed class NetTests : IDisposable
         Directory.Delete(dir, recursive: true);
     }
 
+    [Fact]
+    public async Task JsonOnlyReplyCanReadHeadersConcurrentlyAfterDisposal()
+    {
+        ResponseValue reply;
+        using (var response = new HttpResponseMessage { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") })
+        {
+            response.Headers.TryAddWithoutValidation("X-Reply", "yes");
+            reply = await NetPackage.ReadResponse(new Uri("https://example.test/"), response, default, 100);
+        }
+        Assert.True(reply.TryReadJson(out _));
+        var results = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(() => reply.Headers)));
+        Assert.All(results, headers => Assert.Same(results[0], headers));
+        Assert.Equal("yes", reply.Headers["x-reply"]);
+        Assert.Equal("2", reply.Headers["content-length"]);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task JsonReplyPreservesDetachedContentHeaderOrderAndValues(bool lengthFirst, bool extra)
+    {
+        ResponseValue reply;
+        using (var response = new HttpResponseMessage { Content = new ByteArrayContent("{}"u8.ToArray()) })
+        {
+            var fields = response.Content.Headers;
+            if (lengthFirst) fields.ContentLength = 2;
+            fields.TryAddWithoutValidation("cOnTeNt-TyPe", "application/json;charset=utf-8");
+            if (!lengthFirst) fields.ContentLength = 2;
+            if (extra) fields.TryAddWithoutValidation("Content-Language", new[] { "en", "fr" });
+            reply = await NetPackage.ReadResponse(new Uri("https://example.test/"), response, default, 100);
+            fields.ContentType.CharSet = "changed";
+            fields.Clear();
+        }
+        Assert.True(reply.TryReadJson(out _));
+        string[] names = lengthFirst ? ["Content-Length", "Content-Type"] : ["Content-Type", "Content-Length"];
+        if (extra) names = [.. names, "Content-Language"];
+        Assert.Equal(names, reply.Headers.Keys.ToArray());
+        Assert.Equal("application/json; charset=utf-8", reply.Headers["content-type"]);
+        Assert.Equal("2", reply.Headers["content-length"]);
+        if (extra) Assert.Equal("en, fr", reply.Headers["content-language"]);
+    }
+
+    [Fact]
+    public async Task JsonReplyPreservesRepeatedContentTypeWithoutInventingLength()
+    {
+        ResponseValue reply;
+        using (var response = new HttpResponseMessage { Content = new ByteArrayContent("{}"u8.ToArray()) })
+        {
+            response.Content.Headers.ContentLength = null;
+            response.Content.Headers.TryAddWithoutValidation("Content-Type", new[] { "application/json", "text/plain" });
+            reply = await NetPackage.ReadResponse(new Uri("https://example.test/"), response, default, 100);
+        }
+        Assert.True(reply.TryReadJson(out _));
+        Assert.Single(reply.Headers);
+        Assert.Equal("application/json, text/plain", reply.Headers["content-type"]);
+    }
+
+    [Theory]
+    [InlineData("utf-8", false, false)]
+    [InlineData("utf-8", true, false)]
+    [InlineData("utf-16", true, false)]
+    [InlineData("utf-16", true, true)]
+    [InlineData("iso-8859-1", false, true)]
+    public async Task OutboundReplyRetainsContentAndHeadersAfterDisposal(string charset, bool bom, bool explicitCharset)
+    {
+        var encoding = System.Text.Encoding.GetEncoding(charset);
+        byte[] bytes = [.. (bom ? encoding.GetPreamble() : Array.Empty<byte>()), .. encoding.GetBytes("café")];
+        ResponseValue reply;
+        using (var response = new HttpResponseMessage { Content = new ByteArrayContent(bytes) })
+        {
+            response.Headers.TryAddWithoutValidation("Set-Cookie", new[] { "a=1", "b=2" });
+            response.Content.Headers.ContentType = new("text/plain") { CharSet = explicitCharset ? charset : null };
+            reply = await NetPackage.ReadResponse(new Uri("https://example.test/"), response, default, bytes.Length);
+        }
+        Assert.Equal(bytes, reply.BinaryBody);
+        Assert.Equal("café", reply.Body);
+        Assert.Same(reply.Body, reply.Body);
+        Assert.Same(reply.Headers, reply.Headers);
+        Assert.Equal(new object[] { "a=1", "b=2" }, Assert.IsType<List<object>>(reply.Headers["set-cookie"]));
+        Assert.StartsWith("text/plain", Assert.IsType<string>(reply.Headers["CONTENT-TYPE"]));
+    }
+
+    [Fact]
+    public void OutboundTimeoutCanReuseOnlyAnEarlierMatchingRequestDeadline()
+    {
+        using var aborted = new CancellationTokenSource();
+        using var deadline = RequestDeadline.Start(TimeSpan.FromSeconds(30), aborted.Token);
+        var token = deadline.Token;
+        Assert.False(deadline.Covers(aborted.Token, TimeSpan.FromSeconds(100)));
+        Assert.False(deadline.Covers(token, TimeSpan.FromSeconds(5)));
+        Assert.False(deadline.Covers(token, TimeSpan.FromMilliseconds(30099)));
+        Assert.True(deadline.Covers(token, TimeSpan.FromSeconds(100)));
+        aborted.Cancel();
+        Assert.True(token.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task ChunkedReplyKeepsTheSizeLimitWithoutADeclaredLength()
+    {
+        using var response = new HttpResponseMessage { Content = new ByteArrayContent(new byte[5000]) };
+        response.Headers.TransferEncodingChunked = true;
+        response.Content.Headers.ContentLength = null;
+        var error = await Assert.ThrowsAsync<KScriptException>(async () =>
+            await NetPackage.ReadResponse(new Uri("https://example.test/"), response, default, 4999));
+        Assert.Equal(ErrorTypes.Limit, error.Type);
+    }
+
     private string Run(string body, Action<KScriptHost> setup = null)
     {
         var output = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
