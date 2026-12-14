@@ -13,7 +13,7 @@ namespace KScript.Runtime
         private ref struct PlainJsonReader(string text)
         {
             private readonly string source = text;
-            private readonly JsonRead read = new JsonRead();
+            private JsonRead read = new JsonRead(text.Length);
             private int at;
             private int smallStart, smallLength;
             private List<object> smallItems;
@@ -188,7 +188,7 @@ namespace KScript.Runtime
                 System.Text.Ascii.FromUtf16(source.AsSpan(start, length), token, out _);
                 var reader = new Utf8JsonReader(token);
                 if (!reader.Read() || reader.TokenType != JsonTokenType.Number || reader.BytesConsumed != length) throw new NotPlain();
-                return ReadJson(ref reader, read, 0);
+                return ReadJson(ref reader, ref read, 0);
             }
 
             private bool SameSmallArray(int start) =>

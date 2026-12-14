@@ -460,7 +460,7 @@ namespace KScript.Runtime
     }
 
     /// <summary>A function declared with &lt;fn name params&gt;, called as <c>@name(args)</c>.</summary>
-    public sealed class UserFunction : ICallable
+    public sealed partial class UserFunction : ICallable
     {
         internal UserFunction(string name, List<Parameter> parameters, MarkupElement element, ExprNode value, EvalContext valueContext, Scope closure, Module module, string description)
         {
@@ -1131,6 +1131,7 @@ namespace KScript.Runtime
     public sealed class NativeFunction : ICallable
     {
         private readonly Func<CallContext, object> body;
+        internal Func<CallContext, ValueTask<object>> AsyncHandler { get; init; }
 
         public NativeFunction(string name, Func<CallContext, object> body)
         {

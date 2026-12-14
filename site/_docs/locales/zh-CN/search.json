@@ -35,6 +35,7 @@
 "-aj5y5lP_cwBWEQcvp8uJb":"计算机信息:$os.name(windows、macos 或 linux)、$os.user、$os.machine、$os.home、$os.temp、$os.separator、$os.newline。",
 "-bQhe5eOpCk13SpdkYn7kA":"带类型的列表保留其项类型",
 "-duuQXT7H4av0UjqOqFUKX":"@can 的反义：当策略不允许用户使用此能力时为 true。",
+"-egzjPM-uolsTOY8w8HQsW":"用密钥计算文本的 HMAC。默认使用 SHA-256，结果为十六进制。 使用 format: base64url 可获得适用于 URL 且不带填充的 Base64。请用 @secure_equals() 比较签名。",
 "-f1qUAgKN4Npv7HRrP4J7z":"错误类型，例如 FileNotFound。",
 "-gNZjgkYd004W_RCfnHaWu":"search_index->add()",
 "-gPsc07569cb35UAoRrPsr":"上一次请求之后会话保持有效的时长。",

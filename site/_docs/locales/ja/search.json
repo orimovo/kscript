@@ -844,6 +844,7 @@
 "ArcMJbda9b5Ryoj4L3b-HU":"プロジェクトの設定です。kscript.jsonの\"config\"セクションに、kscript.<env>.jsonとconfig.kscriptが重ねて読み込まれます。例: $config.database.host",
 "AsBUsTuMjlgIO__BcgRWc4":"末尾のカンマ",
 "At1YRg3bVZH8ApM2f09V0C":"ミドルウェアがカウントまたはロックに使うキー。ない場合は null。",
+"AuxFm8i3RI-_fVgXCQF0IS":"秘密鍵で計算したテキストの HMAC です。既定では SHA-256 を使い、16 進数で返します。 URL で使えるパディングなしの Base64 にするには format: base64url を指定します。署名の比較には @secure_equals() を使います。",
 "Av5d-ep6P2G8fZi_LnOMaG":"session->clear()",
 "AwGVRv-MaOqk94FoXjvhsl":"内部の処理を実行し、\" name ........ 12ms DONE\" と表示します（例外が発生した場合は FAIL と表示し、エラーは通常どおり捕捉されます）。",
 "AwgRqbt1z82NhneymHWsfp":"キューの管理",

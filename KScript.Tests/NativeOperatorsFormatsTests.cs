@@ -164,6 +164,35 @@ public class NativeOperatorsFormatsTests
     }
 
     [Fact]
+    public void Jwt_reads_fresh_claims_from_both_base64_alphabets()
+    {
+        var type = new JwtType();
+        byte[] payload = System.Text.Encoding.UTF8.GetBytes("""{"sub":"東京🌍","exp":1700000000,"sub":"é🌍"}""");
+        foreach (string part in new[] { Convert.ToBase64String(payload), System.Buffers.Text.Base64Url.EncodeToString(payload) })
+        {
+            string token = $"Bearer e30.{part}.";
+            ScriptMap Claims() => Assert.IsType<ScriptMap>(Assert.IsType<NativeText>(type.Parse(token).Value).Part("claims"));
+            var claims = Claims();
+            Assert.Equal("é🌍", claims["sub"]);
+            Assert.Equal(1700000000d, claims["exp"]);
+            claims["sub"] = "changed";
+            Assert.Equal("é🌍", Claims()["sub"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("e30.e30")]
+    [InlineData("e30.e30.x.y")]
+    [InlineData("e30.!.sig")]
+    [InlineData("W10.e30.sig")]
+    [InlineData("e30.W10.sig")]
+    [InlineData("e30.A.sig")]
+    public void Jwt_rejects_wrong_part_count_bad_encoding_and_non_objects(string token)
+    {
+        Assert.Null(new JwtType().Parse(token).Value);
+    }
+
+    [Fact]
     public void Jwt_compares_by_token_and_has_no_order()
     {
         const string Token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.";

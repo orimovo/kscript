@@ -22,6 +22,11 @@ namespace KScript.Runtime
         // A package may return a snapshot for the loop to walk directly, when the value never reaches script code.
         internal bool IsLoopSource { get; init; }
 
+        // Only the request plan that consumes the literal [0] may receive
+        // this projection. Ordinary command results still go through GetIndex.
+        internal bool ReadsFirst { get; init; }
+        internal sealed record FirstItem(object Value);
+
         /// <summary>The arguments as written.</summary>
         public IReadOnlyList<ArgumentNode> Arguments { get; }
 

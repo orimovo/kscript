@@ -42,6 +42,109 @@ public class CompiledCallTests
     }
 
     [Fact]
+    public void AuthenticationUsesTheCurrentKeyOnEveryCall()
+    {
+        Expect("""
+            fn sign(text, key) { return $text->hmac($key, format: hex) }
+            $a = @sign('message', 'one')
+            $b = @sign('message', 'two')
+            echo @secure_equals($a, $b)
+            echo @secure_equals($a, @sign('message', 'one'))
+            """, "false\ntrue\n");
+    }
+
+    [Fact]
+    public void AuthenticationCallsMatchInAllCompilationModes()
+    {
+        Expect("""
+            fn verify(header, signature) {
+              $message = $header->slice(7)
+              return @secure_equals($message->hmac('secret', format: base64url), $signature)
+            }
+            $signature = 'héllo'->hmac('secret', format: base64url)
+            echo @verify('Bearer héllo', $signature)
+            echo @verify('Bearer hello', $signature)
+            """, "true\nfalse\n");
+    }
+
+    [Fact]
+    public void JoiningAroundALiteralPreservesMixedTypesAndOrder()
+    {
+        Expect("""
+            fn join(a, b) => $a + ':' + $b
+            echo @join('héllo', 'world')
+            echo @join(12, 'end')
+            echo @join('start', 42)
+            echo @join('', '')
+            """, "héllo:world\n12:end\nstart:42\n:\n");
+        SameAsInterpreted("""
+            fn trace(x) {
+              echo $x
+              return $x
+            }
+            echo @trace('a') + '-' + @trace('b')
+            """);
+    }
+
+    [Fact]
+    public void DirectHmacComparisonRequiresExactEncodedText()
+    {
+        Expect("""
+            fn verify(key, signature) {
+              return @secure_equals('héllo'->hmac($key, format: base64url), $signature)
+            }
+            $signature = 'héllo'->hmac('clé', format: base64url)
+            echo @verify('clé', $signature)
+            echo @verify('other', $signature)
+            echo @verify('clé', $signature + '=')
+            echo @verify('clé', $signature + $signature)
+            echo @verify('clé', '')
+            """, "true\nfalse\nfalse\nfalse\nfalse\n");
+
+        SameAsInterpreted("""
+            fn verify(value) => @secure_equals('payload'->hmac('key', format: base64url), $value)
+            echo @verify(42)
+            """);
+    }
+
+    [Fact]
+    public void NestedMethodCallsBindTheirOwnBareWordsAndKeepErrorLocations()
+    {
+        Expect("""
+            fn forward(value) => $value
+            fn sign(text, key) {
+              return @forward($text->hmac($key, format: base64url))
+            }
+            echo @sign('payload', 'key')
+            echo @forward('ABC'->starts_with('a', ignore_case))
+            echo @forward(null?->hmac('key', format: base64url)) ?? 'absent'
+            """, "XZi0XJCiB_qZjOY5_qbwLsyMw_Nv74HWlPuFa00KKMo\ntrue\nabsent\n");
+        SameAsInterpreted("""
+            fn forward(value) => $value
+            fn sign(text) { return @forward($text->hmac('key', format: unknown_format)) }
+            echo @sign('payload')
+            """);
+    }
+
+    [Fact]
+    public void BuiltInCastsReadCurrentLocalsAndReportInvalidValuesAtTheCast()
+    {
+        Expect("""
+            fn subject(value) {
+              $raw = $value
+              $token = $raw as jwt
+              return $token.claims.sub
+            }
+            echo @subject('e30.eyJzdWIiOiIxIn0.sig')
+            echo @subject('e30.eyJzdWIiOiIyIn0.sig')
+            """, "1\n2\n");
+        SameAsInterpreted("""
+            fn decode(value) { return $value as jwt }
+            echo @decode('malformed')
+            """);
+    }
+
+    [Fact]
     public void AMapLiteralMadeStraightFromEachItemReadsAsTheUsualWayMakesIt()
     {
         // fn(n) => { ... } of the item, plain values and "text {$n}" is made straight from each item (see FastBlocks.ItemMap).

@@ -663,12 +663,12 @@ namespace KScript.Runtime
         /// <summary>Evaluates an expression node.</summary>
         public object Evaluate(ExprNode node, Scope scope, EvalContext ctx) => Evaluate(node, scope, ctx, null);
 
-        private object Evaluate(ExprNode node, Scope scope, EvalContext ctx, string pickConsumer)
+        private object Evaluate(ExprNode node, Scope scope, EvalContext ctx, string pickConsumer, bool memberReceiver = false)
         {
             Step();
             try
             {
-                return EvaluateCore(node, scope, ctx, pickConsumer);
+                return EvaluateCore(node, scope, ctx, pickConsumer, memberReceiver);
             }
             // Never true: notes the call in the error's call chain when the error is coming out of a function this called.
             catch (Exception ex) when (CallChain.Passing(ex, node, ctx)) { throw; }
@@ -687,7 +687,7 @@ namespace KScript.Runtime
             }
         }
 
-        private object EvaluateCore(ExprNode node, Scope scope, EvalContext ctx, string pickConsumer)
+        private object EvaluateCore(ExprNode node, Scope scope, EvalContext ctx, string pickConsumer, bool memberReceiver)
         {
             if (MoneyLiterals.TryRead(node, out string moneyName, out string money) && CanBeLiteral(moneyName, scope, ctx.Module))
                 return MoneyLiterals.Read(money);
@@ -721,7 +721,12 @@ namespace KScript.Runtime
                     return EvaluateMap(map, scope, ctx);
 
                 case MemberNode member:
-                    return EvaluateMember(member, scope, ctx);
+                {
+                    object target = Evaluate(member.Target, scope, ctx, null, memberReceiver: true);
+                    if (target is ScriptMap.DeferredMap snapshot) return snapshot.ReadField(member.Name);
+                    if (memberReceiver && Ownership.IsPlainMap(target)) return ((ScriptMap)target).MemberReceiver(member.Name);
+                    return ReadMember(member, target, scope, ctx);
+                }
 
                 case IndexNode index:
                     return EvaluateIndex(index, scope, ctx);
@@ -861,22 +866,6 @@ namespace KScript.Runtime
                 dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Ownership.Share(Evaluate(entry.Value, scope, ctx));
             }
             return dict;
-        }
-
-        private object EvaluateMember(MemberNode member, Scope scope, EvalContext ctx)
-        {
-            object target = Evaluate(member.Target, scope, ctx);
-            if (target == null)
-            {
-                if (member.NullSafe) return null;
-                throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
-            }
-            GuardPrivate(target, member.Name, method: false, scope, member, ctx);
-            if (target is RefinedValue placed && Neighbours.IsName(member.Name)) GuardNeighbour(placed, member, scope, ctx);
-            // Size.huge: an enum has only its words, as the check says.
-            if (target is EnumType words && !words.ContainsKey(member.Name) && member.Name.Length > 0)
-                throw Fail(member, ctx, EnumType.NoMember(words.Name, member.Name, words.Keys.ToList()), ErrorTypes.Name);
-            return GetMember(target, member.Name, member, ctx);
         }
 
         private object EvaluateIndex(IndexNode index, Scope scope, EvalContext ctx)
@@ -1124,26 +1113,51 @@ namespace KScript.Runtime
         internal static PatternLiteral InferredLiteral(string word, Scope scope, Module module) =>
             CanBeLiteral(word, scope, module) ? scope.PatternTypes().Resolve(word) : null;
 
+        private object ReadMember(MemberNode member, object target, Scope scope, EvalContext ctx)
+        {
+            if (target == null)
+            {
+                if (member.NullSafe) return null;
+                throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
+            }
+            GuardPrivate(target, member.Name, method: false, scope, member, ctx);
+            if (target is RefinedValue placed && Neighbours.IsName(member.Name)) GuardNeighbour(placed, member, scope, ctx);
+            // Size.huge: an enum has only its words, as the check says.
+            if (target is EnumType words && !words.ContainsKey(member.Name) && member.Name.Length > 0)
+                throw Fail(member, ctx, EnumType.NoMember(words.Name, member.Name, words.Keys.ToList()), ErrorTypes.Name);
+            return GetMember(target, member.Name, member, ctx);
+        }
+
         internal (List<object>, ScriptMap) EvaluateArguments(IReadOnlyList<ArgumentNode> arguments, Scope scope, EvalContext ctx, string callName = null)
         {
             var args = new List<object>(arguments.Count);
             ScriptMap named = null;
             foreach (ArgumentNode a in arguments)
             {
-                // A bare word (downloads, recursive, not recursive) means something only to the parameter it lands on.
-                object value = a.Value is LambdaNode { DotName: not null } dot
-                    // .name as an argument: the parameter it lands on says whether it is a function, a member or the record's.
-                    ? new DotMember(new Lambda(dot, scope, ctx, SourceOf(dot, ctx)), this, scope, ctx)
-                    : TextAsWritten(a.Value, callName) ?? BareWordOf(a.Value, scope, ctx, afterNamed: named != null && a.Name == null) ?? BareListOf(a.Value, scope, ctx) ?? Evaluate(a.Value, scope, ctx);
-                if (a.Name != null)
-                {
-                    named ??= new ScriptMap(StringComparer.Ordinal);
-                    if (!named.TryAdd(a.Name, value)) throw Fail(a, ctx, $"'{a.Name}' is given twice.", ErrorTypes.Argument);
-                }
-                else if (named != null && !(value is BareWord)) args.Add(new LatePositional(value));
-                else args.Add(value);
+                object value = ArgumentValue(a, callName, scope, ctx, named != null);
+                AddArgument(a, value, args, ref named, ctx);
             }
             return (args, named);
+        }
+
+        private object ArgumentValue(ArgumentNode a, string callName, Scope scope, EvalContext ctx, bool afterNamed)
+        {
+            // A bare word (downloads, recursive, not recursive) means something only to the parameter it lands on.
+            return a.Value is LambdaNode { DotName: not null } dot
+                // .name as an argument: the parameter it lands on says whether it is a function, a member or the record's.
+                ? new DotMember(new Lambda(dot, scope, ctx, SourceOf(dot, ctx)), this, scope, ctx)
+                : TextAsWritten(a.Value, callName) ?? BareWordOf(a.Value, scope, ctx, afterNamed: afterNamed && a.Name == null) ?? BareListOf(a.Value, scope, ctx) ?? Evaluate(a.Value, scope, ctx);
+        }
+
+        private void AddArgument(ArgumentNode a, object value, List<object> args, ref ScriptMap named, EvalContext ctx)
+        {
+            if (a.Name != null)
+            {
+                named ??= new ScriptMap(StringComparer.Ordinal);
+                if (!named.TryAdd(a.Name, value)) throw Fail(a, ctx, $"'{a.Name}' is given twice.", ErrorTypes.Argument);
+            }
+            else if (named != null && !(value is BareWord)) args.Add(new LatePositional(value));
+            else args.Add(value);
         }
 
         /// <summary>An array with bare words in it, <c>[large, small]</c>, for the binder to resolve against the parameter; null otherwise.</summary>
@@ -1154,6 +1168,10 @@ namespace KScript.Runtime
             if (words.All(w => w == null)) return null;
             return new BareList(list.Items.Select((item, n) => words[n] ?? Evaluate(item, scope, ctx)).ToList());
         }
+
+        internal static bool IsBareIdentifier(string name, Scope scope, Module module, bool negated = false) =>
+            name != "_" && module?.Aliases.ContainsKey(name) != true
+            && (negated || !scope.NamesType(name) && ErrorTypes.FindExact(name, null) == null);
 
         private BareWord BareWordOf(ExprNode node, Scope scope, EvalContext ctx, bool afterNamed)
         {
@@ -1186,9 +1204,7 @@ namespace KScript.Runtime
                 node = inner;
                 negated = true;
             }
-            if (node is IdentifierNode id && id.Name != "_" && !(ctx.Module != null && ctx.Module.Aliases.ContainsKey(id.Name))
-                && (negated || !scope.NamesType(id.Name))
-                && !(!negated && ErrorTypes.FindExact(id.Name, null) != null))
+            if (node is IdentifierNode id && IsBareIdentifier(id.Name, scope, ctx.Module, negated))
             {
                 return new BareWord(id.Name, negated, afterNamed) { IsIdentifier = !negated };
             }
@@ -2044,6 +2060,9 @@ namespace KScript.Runtime
         {
             switch (Values.Unwrap(target))
             {
+                case CommandDefinition { Package: CorePackage, Name: "secure_equals" }
+                    when named == null && args is [string left, string right] && Timing.Timings.Recorder == null:
+                    return Boxes.Of(CorePackage.SecureEquals(left, right));
                 case CommandDefinition command:
                     return InvokeCommand(command, new CallContext(this, command.Name, args, named, scope, ctx.Module) { Site = site });
                 case Lambda lambda when (named == null || named.Count == 0) && args.Count > lambda.Parameters.Count
@@ -2295,14 +2314,14 @@ namespace KScript.Runtime
             if (plain)
             {
                 // Read without a lock; only starting the lookup again takes one.
-                if (Volatile.Read(ref module.MethodLookupBasis) != module.Methods.Count)
+                if (Volatile.Read(ref module.MethodLookupBasis) != module.Tables.MethodVersion)
                 {
                     lock (module.MethodLookup)
                     {
-                        if (module.MethodLookupBasis != module.Methods.Count)
+                        if (module.MethodLookupBasis != module.Tables.MethodVersion)
                         {
                             module.MethodLookup.Clear();
-                            Volatile.Write(ref module.MethodLookupBasis, module.Methods.Count);
+                            Volatile.Write(ref module.MethodLookupBasis, module.Tables.MethodVersion);
                         }
                     }
                 }
@@ -2342,7 +2361,7 @@ namespace KScript.Runtime
             if (code == 0 || target == null || module == null || module.Extensions.Count != 0
                 || module.ProjectExtensions != null && module.ProjectExtensions.Modules.Count != 0) return NotCore;
             CoreMethodsFound found = module.CoreMethods;
-            if (found == null || found.Basis != Volatile.Read(ref module.MethodLookupBasis) || found.Basis != module.Methods.Count)
+            if (found == null || found.Basis != Volatile.Read(ref module.MethodLookupBasis) || found.Basis != module.Tables.MethodVersion)
                 found = FindCoreMethods(module);
             return InvokeCoreMethod(target, code, arg, found);
         }
@@ -2397,12 +2416,33 @@ namespace KScript.Runtime
             MayBeNumber = target is string s && Values.TryNumber(s, out _),
         };
 
+        // The compiled call has already evaluated its receiver and key once.
+        // Preserve normal argument binding for extensions and non-string keys.
+        internal object InvokeHmac(string message, object key, Scope scope, EvalContext ctx, MethodCallNode call)
+        {
+            object option = ArgumentValue(call.Arguments[1], call.Name, scope, ctx, afterNamed: false);
+            if (key is string secret && option is BareWord { Negated: false, Name: "hex" or "base64url" } word
+                && PlainMethod(message, call.Name, ctx.Module) is { Package: CorePackage, Receiver: "string", Name: "hmac" })
+                return CorePackage.HmacText(message, secret, "sha256", word.Name, null);
+            return InvokeMethod(message, call.Name, [key], new ScriptMap(StringComparer.Ordinal) { ["format"] = option }, scope, ctx, call);
+        }
+
         private object InvokeMethodDefinition(MethodDefinition method, object target, List<object> args, ScriptMap named, Scope scope, EvalContext ctx)
         {
             // The span starts before the arguments are bound, so a call's time and memory include binding them.
             Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Method, method, Timing.TimingNames.Method);
             try
             {
+                // The method has already been resolved, including any extensions.
+                // Only the built-in with a string key and an exact format is direct.
+                if (method is { Package: CorePackage, Receiver: "string", Name: "hmac" }
+                    && target is string message && args is [string secret] && named is { Count: 1 }
+                    && named.TryGetValue("format", out object option))
+                {
+                    string format = option is BareWord { Negated: false } word ? word.Name : option as string;
+                    if (format is "hex" or "base64url")
+                        return CorePackage.HmacText(message, secret, "sha256", format, null);
+                }
                 var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true) { Target = target });
                 CallableInfoCheck(method.Info, call);
                 if (method.Receiver != KType.Any) target = Values.Unwrap(target);

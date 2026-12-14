@@ -783,6 +783,7 @@
 "A7T-ZOOmz5eGtHoHDykm9Q":"Вложенность, идентичность и отложенный рендеринг",
 "A7W74S5Dj-eydlLzWA9sY6":"Работа с данными",
 "A7_Yr9P3AZuprvDKR4zqqE":"Запускает обработчик on-submit формы (той, что содержит этот текст, если он задан) и перерисовывает её блок.",
+"A89t529eKeuDKOCilmYUzh":"HMAC текста с секретным ключом. По умолчанию используется SHA-256 и шестнадцатеричный формат. Укажите format: base64url для Base64 без дополнения, пригодного для URL. Сравнивайте подписи с помощью @secure_equals().",
 "AARGAkWIAVxvihG8k40L8D":"list->push()",
 "ABpsCB26Re0Do5QEa044oH":"методы graph",
 "ADNDRmCw0cwRGu4QwXzvTL":"Установка вручную",

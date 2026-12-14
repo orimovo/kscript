@@ -60,6 +60,19 @@ namespace KScript.Language.Tests
                 Assert.Contains(name, map);
         }
 
+        [Theory]
+        [InlineData("echo 'x'->hmac('key', format: ‸)", "main.kscript")]
+        [InlineData("<echo>{ 'x'->hmac('key', sha256, ‸) }</echo>", "main.ks.xml")]
+        public void Hmac_format_choices_are_distinct_from_algorithms(string code, string file)
+        {
+            var values = Complete(code, file).Where(i => i.Kind == CompletionKind.Value).ToList();
+            Assert.Equal(new[] { "base64url", "hex" }, values.Select(i => i.Label).Order());
+            var item = Assert.Single(values, i => i.Label == "base64url");
+            Assert.Equal("base64url", item.InsertText ?? item.Label);
+            Assert.DoesNotContain(Complete(code.Replace("format: ", "algorithm: ").Replace("sha256, ", ""), file),
+                i => i.Kind == CompletionKind.Value && i.Label == "base64url");
+        }
+
         [Fact]
         public void An_hmac_algorithm_is_one_of_its_words()
         {

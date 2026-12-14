@@ -115,6 +115,7 @@
 "357soufk_BpzmV9TMxD0Rv":"Запускает тесты *.test.kscript и *.test.ks.xml.",
 "37t0s5mNLXYPg0LGpnyy8k":"Языковые модели (Claude): @llm, @chat и &lt;llm&gt;.",
 "39M3qIAU5zU8GV_DLNoioO":"Возвращает не более стольких результатов (20, если не указано, и никогда больше 1000).",
+"39yp9JPEMoIERODOU1lQ9i":"одно из этих слов: <code>&#39;hex&#39;|base64url</code>",
 "3Ad1-f6DL9QO5RyuNUEFnL":"Последний символ.",
 "3DY5CN1fm9pY3IFW1kTvn_":"<a href=\"../../guide/editor.html\">Редактор</a>",
 "3GB2XrS3iUDkpz6CgV9fQm":"<a href=\"guide/mail.html\">Почта: KScript.Mail</a>",

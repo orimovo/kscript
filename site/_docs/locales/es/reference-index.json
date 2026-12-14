@@ -365,6 +365,7 @@
 "O2C4e3flsoe3Bx3k4hiZs5":"Un ajuste que debe estar definido: falla con un mensaje claro si no lo está.",
 "O2YVTxGwG5BPGvy-5OLVYm":"Ruta del contenedor para un montaje de solo lectura del proyecto. Null usa los archivos de la imagen.",
 "O5WFrP3tyURkr0OZtgBlwu":"Texto que no es YAML válido.",
+"OGFH8kq56W_efZ6Wz7GA_8":"HMAC del texto con una clave secreta. Por defecto se usa SHA-256 y el formato hexadecimal.…",
 "OI3ySOmCYbUpf11lfWYIRI":"opción de model",
 "OIIUIm-ckoPf5wSMOZs63K":"método de loopback_json_connection",
 "OSjOzwu4J59nh4DWGe0HxC":"Ejecuta un paso de una ceremonia de llave de acceso desde una de las rutas POST propias de la aplicación, como /_ks/passkeys/{action}/{step}…",
