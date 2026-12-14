@@ -9,6 +9,41 @@ using KScript.Tests;
 public class ServeSetupTests
 {
     [Fact]
+    public void Plain_responses_allocate_extra_headers_and_cookies_only_when_written()
+    {
+        var response = HttpResponse.Text("ok");
+        var page = new PageResult();
+        Assert.False(response.HasHeaders);
+        Assert.False(page.HasHeaders);
+        Assert.False(page.HasCookies);
+        Assert.Null(PageServer.ResponseProblem(page));
+        response.Headers["X-Value"] = "one";
+        page.Headers["X-Value"] = "two";
+        page.Cookies.Add("session=example");
+        Assert.True(response.HasHeaders);
+        Assert.True(page.HasHeaders);
+        Assert.True(page.HasCookies);
+        Assert.Equal("one", response.Headers["x-value"]);
+        Assert.Equal("two", page.Headers["x-value"]);
+        Assert.Null(PageServer.ResponseProblem(page));
+        page.Cookies.Add("bad\nvalue");
+        Assert.NotNull(PageServer.ResponseProblem(page));
+    }
+
+    [Fact]
+    public void Finishing_a_request_still_runs_each_cookie_hook_once_in_order()
+    {
+        var request = new ScriptMap();
+        Assert.Null(RequestHooks.FinishIfAny(request));
+        RequestHooks.OnFinish(request, () => new[] { "a=1" });
+        RequestHooks.OnFinish(request, () => null);
+        RequestHooks.OnFinish(request, () => new[] { "b=2" });
+        Assert.Equal(new[] { "a=1", "b=2" }, RequestHooks.FinishIfAny(request));
+        Assert.Empty(RequestHooks.Finish(request));
+        Assert.NotSame(RequestHooks.Finish(request), RequestHooks.Finish(request));
+    }
+
+    [Fact]
     public void EachRequestGetsItsOwnCopyOfTheRouteInfo()
     {
         var route = new Route { Methods = new[] { "GET" }, Pattern = new RoutePattern("/people/{id}"), Name = "people.show" };
@@ -25,6 +60,23 @@ public class ServeSetupTests
         Assert.Equal(new object[] { "GET", "HEAD" }, (List<object>)second["methods"]);
         Assert.Equal(new object[] { "id" }, (List<object>)second["parameters"]);
         Assert.Equal(RouteCatalog.HttpInfo(route, null).Keys, second.Keys);
+    }
+
+    [Fact]
+    public void RouteListsCanBeSerialisedBeforeBeingReadAndMutated()
+    {
+        var route = new Route { Methods = new[] { "GET" }, Pattern = new RoutePattern("/people/{id}") };
+        string expected = Values.ToJson(RouteCatalog.HttpInfo(route, null));
+        Parallel.For(0, 32, _ =>
+        {
+            var info = RouteCatalog.RequestInfo(route);
+            Assert.Equal(expected, Values.ToJson(info));
+            var methods = Assert.IsType<List<object>>(info["methods"]);
+            methods.Clear();
+            Assert.Same(methods, info["methods"]);
+            Assert.NotEqual(expected, Values.ToJson(info));
+        });
+        Assert.Equal(expected, Values.ToJson(RouteCatalog.RequestInfo(route)));
     }
 
     [Theory]

@@ -215,6 +215,12 @@ namespace KScript.Pages
             public Action<object> Loaded;
             public string Companion;
 
+            // Only the outer builder becomes the final string. Nested bodies (slots,
+            // markdown, live blocks) must contain all their text when consumed.
+            public StringBuilder PageBuilder;
+            public RowWriter PendingRows;
+            public int RowOffset;
+
             /// <summary>Set after an empty slot on its own line, so the line's newline is dropped too.</summary>
             public bool SwallowNewline;
 
@@ -409,6 +415,7 @@ namespace KScript.Pages
             StringBuilder sb = spareBuilder ?? new StringBuilder(Math.Max(16, state.Module?.RenderedLength ?? 0));
             spareBuilder = null;
             sb.EnsureCapacity(state.Module?.RenderedLength ?? 0);
+            state.PageBuilder = sb;
             try
             {
                 PageText style = string.IsNullOrWhiteSpace(css) ? null : new PageText { Raw = true, Text = "<style>" + css + "</style>" };
@@ -434,12 +441,13 @@ namespace KScript.Pages
                     if (style != null) sb.Append(style.Text);
                     RenderNodes(nodes, scope, sb, state);
                 }
-                MemoryGuard.Before((long)sb.Length * sizeof(char));
+                MemoryGuard.Before(((long)sb.Length + (state.PendingRows?.Length ?? 0)) * sizeof(char));
                 if (state.Module != null) state.Module.RenderedLength = Math.Min(sb.Length + sb.Length / 8, 1 << 20);
-                return sb.ToString();
+                return state.PendingRows?.FinishPage(sb, state.RowOffset) ?? sb.ToString();
             }
             finally
             {
+                if (state.PendingRows != null) RowWriter.Give(state.PendingRows);
                 // Kept only while small, so each thread holds at most SpareBuilderChars characters between pages.
                 if (sb.Capacity <= SpareBuilderChars)
                 {
@@ -777,6 +785,13 @@ namespace KScript.Pages
         /// </summary>
         private static void AppendIndented(StringBuilder sb, string content, RenderState state)
         {
+            // Unlike ordinary appends, indentation reads and can truncate prior output.
+            if (sb == state.PageBuilder && state.PendingRows is RowWriter rows)
+            {
+                rows.InsertInto(sb, state.RowOffset);
+                state.PendingRows = null;
+                RowWriter.Give(rows);
+            }
             int lineStart = 0;
             for (int i = sb.Length - 1; i >= 0; i--) { if (sb[i] == '\n') { lineStart = i + 1; break; } }
             string indent = sb.ToString(lineStart, sb.Length - lineStart);
@@ -996,7 +1011,7 @@ namespace KScript.Pages
 
         private static bool RenderPlainItems(Scope scope, StringBuilder sb, RenderState state, List<object> plain, string name, PagePlan body)
         {
-            var bodyScope = scope.Child();
+            Scope bodyScope = null;
             Interpreter interpreter = state.Ctx.Runtime.Interpreter;
             // A row that reads only the item's fields is filled straight from each plain map item.
             Row row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
@@ -1005,12 +1020,13 @@ namespace KScript.Pages
                 for (int i = 0; i < plain.Count; i++)
                 {
                     if ((i & 63) == 0) MemoryGuard.Before((long)sb.Length * sizeof(char));
-                    bodyScope.Declare(name, plain[i]);
+                    (bodyScope ??= scope.Child()).Declare(name, plain[i]);
                     RenderPlan(body, bodyScope, sb, state, name, plain[i]);
                 }
                 return plain.Count > 0;
             }
             // The rows go into one buffer and then into the page at once (see RowWriter).
+            RowSlots slots = row.Slots;
             RowWriter rows = RowWriter.Take();
             try
             {
@@ -1020,20 +1036,28 @@ namespace KScript.Pages
                     {
                         // The steps reading the row counts, as rendering its plan would.
                         interpreter.Step(row.Steps);
-                        rows.Row(row, map);
+                        rows.Row(row, map, ref slots);
                         // A long loop is copied across in pieces, so the buffer stays small.
                         if (rows.Length > RowWriter.FlushAt) rows.FlushTo(sb);
                         continue;
                     }
                     rows.FlushTo(sb);
-                    bodyScope.Declare(name, plain[i]);
+                    (bodyScope ??= scope.Child()).Declare(name, plain[i]);
                     RenderPlan(body, bodyScope, sb, state, name, plain[i]);
                 }
-                rows.FlushTo(sb);
+                // Retain one substantial block until final assembly. Later text
+                // appends after its saved position in the outer page builder.
+                if (rows.Length >= 256 && sb == state.PageBuilder && state.PendingRows == null)
+                {
+                    state.RowOffset = sb.Length;
+                    state.PendingRows = rows;
+                    rows = null;
+                }
+                else rows.FlushTo(sb);
             }
             finally
             {
-                RowWriter.Give(rows);
+                if (rows != null) RowWriter.Give(rows);
             }
             return plain.Count > 0;
         }

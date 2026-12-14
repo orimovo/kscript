@@ -43,8 +43,12 @@ namespace KScript.Http
                 _ => throw new KScriptException($"There is no built-in middleware '{middleware.Name}'.", ErrorTypes.Http),
             };
 
-        internal static string Header(ScriptMap request, string name) =>
-            request.TryGetValue("headers", out object h) && h is ScriptMap headers && headers.TryGetValue(name, out object v) ? Values.ToStr(v) : null;
+        internal static string Header(ScriptMap request, string name) => request.MemberReceiver("headers") switch
+        {
+            ScriptMap.DeferredMap snapshot => snapshot.ReadField(name) as string,
+            ScriptMap headers when headers.TryGetValue(name, out object value) => Values.ToStr(value),
+            _ => null,
+        };
 
         private static HttpResponse Log(RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {

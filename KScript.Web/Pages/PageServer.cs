@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -483,7 +484,10 @@ namespace KScript.Pages
         /// <summary>True to serve with Kestrel rather than <see cref="LeanServer"/>: for tests that compare the two.</summary>
         internal static bool UseKestrel;
 
-        public static async Task<int> RunAsync(PageSite site, int port, string host, TextWriter log, Func<HttpRequest, Task<PageResult>> handler, CancellationToken stop = default, Action<string> onStarted = null, string reloadRoot = null)
+        public static Task<int> RunAsync(PageSite site, int port, string host, TextWriter log, Func<HttpRequest, Task<PageResult>> handler, CancellationToken stop = default, Action<string> onStarted = null, string reloadRoot = null) =>
+            RunRoutesAsync(site, port, host, log, handler == null ? null : request => new ValueTask<PageResult>(handler(request)), stop, onStarted, reloadRoot);
+
+        public static async Task<int> RunRoutesAsync(PageSite site, int port, string host, TextWriter log, Func<HttpRequest, ValueTask<PageResult>> handler, CancellationToken stop = default, Action<string> onStarted = null, string reloadRoot = null)
         {
             CliOutput cli = log == null ? null : new CliOutput(log);
             // Production writes the per-request lines in batches (see BatchedLog), styled as they would be here.
@@ -531,7 +535,7 @@ namespace KScript.Pages
         }
 
         // The delegate keeps these services for the lifetime of the server, shared by all requests.
-        private sealed class RequestPipeline(PageSite site, WebApplication app, Func<HttpRequest, Task<PageResult>> handler,
+        private sealed class RequestPipeline(PageSite site, WebApplication app, Func<HttpRequest, ValueTask<PageResult>> handler,
             FileExtensionContentTypeProvider types, ServeHttps redirect, BrowserReload reload, ServerErrors errors,
             TextWriter log, BatchedLog batched, CliOutput requests, ServerMemory memory)
         {
@@ -893,7 +897,7 @@ namespace KScript.Pages
                 if (!HttpMethods.IsPost(request.Method)) return new PageResult { Status = 405, Body = "POST only" };
                 // HttpServer signs every file and controller page for its original URL.
                 if (site.RenderPage != null) return new PageResult { Status = 409, Body = "Reload the page to continue." };
-                var (built, error) = await ReadPageRequestAsync(request, live: true, site.UploadLimit, site.BodyLimit);
+                var (built, error) = await ReadRouteRequestAsync(request, live: true, site.UploadLimit, site.BodyLimit);
                 if (error != null) return error;
                 return HandleLive(site, (string)built["body"], built);
             }
@@ -920,14 +924,14 @@ namespace KScript.Pages
 
                 case PageRoute.RouteKind.Page:
                     {
-                        var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
+                        var (built, error) = await ReadRouteRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
                         if (error != null) return error;
                         if (route.Locale != null) built[RequestFields.Locale.Name] = route.Locale;
                         PageResult rendered = site.RenderPage == null
                             ? PageRenderer.RenderFile(new PageContext(site.Root, built) { StartupConfig = site.StartupConfig }, route.File, route.Params)
                             : site.RenderPage(route, built);
                         // A page that started a session (KScript.Auth's @csrf_field(), say) sends its cookie.
-                        rendered.Cookies.AddRange(KScript.Runtime.RequestHooks.Finish(built));
+                        if (KScript.Runtime.RequestHooks.FinishIfAny(built) is { Count: > 0 } cookies) rendered.Cookies.AddRange(cookies);
                         return rendered;
                     }
 
@@ -936,7 +940,7 @@ namespace KScript.Pages
                         string notFound = Path.Combine(site.Root, PageSite.NotFoundFile);
                         if (File.Exists(notFound))
                         {
-                            var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
+                            var (built, error) = await ReadRouteRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
                             if (error != null) return error;
                             return RenderNotFound(site, built, live);
                         }
@@ -977,7 +981,7 @@ namespace KScript.Pages
             PageResult rendered = site.RenderPage(new PageRoute { Kind = PageRoute.RouteKind.Page, File = PageSite.NotFoundFile }, built);
             // The page itself is a 404. A live block's redraw (or its "expired" answer) keeps its own status.
             if (!live && rendered.Status == 200) rendered.Status = 404;
-            rendered.Cookies.AddRange(KScript.Runtime.RequestHooks.Finish(built));
+            if (KScript.Runtime.RequestHooks.FinishIfAny(built) is { Count: > 0 } cookies) rendered.Cookies.AddRange(cookies);
             return rendered;
         }
 
@@ -1024,7 +1028,8 @@ namespace KScript.Pages
         }
 
         /// <summary>The <c>$request</c> map a page sees.</summary>
-        public static Task<ScriptMap> BuildRequestAsync(HttpRequest request) => BuildRequestAsync(request, null, DefaultUploadLimit, DefaultBodyLimit);
+        public static async Task<ScriptMap> BuildRequestAsync(HttpRequest request) =>
+            await BuildRequestAsync(request, null, DefaultUploadLimit, DefaultBodyLimit);
 
         public const int MaxLiveBodyBytes = 1024 * 1024;
 
@@ -1052,7 +1057,20 @@ namespace KScript.Pages
         internal static Task WriteTextAsync(HttpResponse response, string text)
         {
             if (string.IsNullOrEmpty(text)) return Task.CompletedTask;
-            if (response.ContentLength == null && System.Text.Ascii.IsValid(text))
+            // Most responses fit in a single write. Convert and check for ASCII in
+            // one pass. On non-ASCII input nothing is committed before the UTF-8 path.
+            if (response.ContentLength == null && text.Length <= 16 * 1024)
+            {
+                var writer = response.BodyWriter;
+                if (System.Text.Ascii.FromUtf16(text, writer.GetSpan(text.Length), out int written) == OperationStatus.Done)
+                {
+                    response.ContentLength = written;
+                    writer.Advance(written);
+                    return writer.FlushAsync().AsTask();
+                }
+                writer.Advance(0);
+            }
+            else if (response.ContentLength == null && System.Text.Ascii.IsValid(text))
             {
                 // Most pages are all ASCII: one byte a character, copied across a piece at a time, with no count first.
                 response.ContentLength = text.Length;
@@ -1121,11 +1139,15 @@ namespace KScript.Pages
             return sb.ToString();
         }
 
-        public static async Task<(ScriptMap Request, PageResult Error)> ReadPageRequestAsync(HttpRequest request, bool live, long uploadLimit = DefaultUploadLimit, long bodyLimit = DefaultBodyLimit)
+        public static Task<(ScriptMap Request, PageResult Error)> ReadPageRequestAsync(HttpRequest request, bool live, long uploadLimit = DefaultUploadLimit, long bodyLimit = DefaultBodyLimit) =>
+            ReadRouteRequestAsync(request, live, uploadLimit, bodyLimit).AsTask();
+
+        public static async ValueTask<(ScriptMap Request, PageResult Error)> ReadRouteRequestAsync(HttpRequest request, bool live, long uploadLimit = DefaultUploadLimit, long bodyLimit = DefaultBodyLimit)
         {
             try
             {
-                return await ReadRequestAsync(request, live, uploadLimit, bodyLimit);
+                if (live) return await ReadLiveRequestAsync(request, uploadLimit, bodyLimit);
+                return (await BuildRequestAsync(request, null, uploadLimit, bodyLimit), null);
             }
             catch (Exception ex) when (BodyProblem(ex) is int status)
             {
@@ -1159,9 +1181,8 @@ namespace KScript.Pages
             };
         }
 
-        private static async Task<(ScriptMap Request, PageResult Error)> ReadRequestAsync(HttpRequest request, bool live, long uploadLimit, long bodyLimit)
+        private static async Task<(ScriptMap Request, PageResult Error)> ReadLiveRequestAsync(HttpRequest request, long uploadLimit, long bodyLimit)
         {
-            if (!live) return (await BuildRequestAsync(request, null, uploadLimit, bodyLimit), null);
             if (!System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(request.ContentType, out var type))
                 return (null, new PageResult { Status = 415 });
             if (string.Equals(type.MediaType, "multipart/form-data", StringComparison.OrdinalIgnoreCase))
@@ -1195,19 +1216,47 @@ namespace KScript.Pages
                 max.MaxRequestBodySize = limit;
 
             // Content-Length is optional for HTTP/2 and chunked requests, so the bytes are counted as they arrive.
-            using var bytes = new MemoryStream();
-            var buffer = new byte[8192];
-            int read;
-            while ((read = await request.Body.ReadAsync(buffer, request.HttpContext.RequestAborted)) > 0)
+            // Leave one byte for the final EOF read even for exact bucket sizes.
+            // Always enforce the actual byte count, including a wrong length.
+            int initial = request.ContentLength is long length && length is >= 0 and < 8192 ? (int)length + 1 : 8192;
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(initial);
+            try
             {
-                if (bytes.Length + read > limit) throw new BadHttpRequestException("The request is too large.", 413);
-                if (bytes.Length + read > bytes.Capacity)
-                    MemoryGuard.Before(Math.Max(2L * bytes.Capacity, bytes.Length + read));
-                bytes.Write(buffer, 0, read);
+                int used = 0;
+                while (used < buffer.Length)
+                {
+                    int read = await request.Body.ReadAsync(buffer.AsMemory(used), request.HttpContext.RequestAborted);
+                    if (read == 0)
+                    {
+                        MemoryGuard.Before((long)used * sizeof(char));
+                        // Keep StreamReader's BOM detection for UTF-8, UTF-16 and UTF-32.
+                        if (used == 0 || buffer[0] is not (0 or 0xEF or 0xFE or 0xFF))
+                            return Encoding.UTF8.GetString(buffer, 0, used);
+                        using var small = new StreamReader(new MemoryStream(buffer, 0, used), Encoding.UTF8);
+                        return small.ReadToEnd();
+                    }
+                    used += read;
+                    if (used > limit) throw new BadHttpRequestException("The request is too large.", 413);
+                }
+
+                using var bytes = new MemoryStream();
+                bytes.Write(buffer, 0, used);
+                int count;
+                while ((count = await request.Body.ReadAsync(buffer, request.HttpContext.RequestAborted)) > 0)
+                {
+                    if (bytes.Length + count > limit) throw new BadHttpRequestException("The request is too large.", 413);
+                    if (bytes.Length + count > bytes.Capacity) MemoryGuard.Before(Math.Max(2L * bytes.Capacity, bytes.Length + count));
+                    bytes.Write(buffer, 0, count);
+                }
+                MemoryGuard.Before(bytes.Length * sizeof(char));
+                bytes.Position = 0;
+                using var reader = new StreamReader(bytes, Encoding.UTF8);
+                return reader.ReadToEnd();
             }
-            MemoryGuard.Before(bytes.Length * sizeof(char));
-            using var reader = new StreamReader(new MemoryStream(bytes.GetBuffer(), 0, (int)bytes.Length), Encoding.UTF8);
-            return await reader.ReadToEndAsync();
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+            }
         }
 
         /// <summary>Caps the bytes Kestrel accepts for a multipart body: the files, the other fields and some room for the parts' headers.</summary>
@@ -1285,18 +1334,71 @@ namespace KScript.Pages
             return (result, null);
         }
 
-        private static async Task<ScriptMap> BuildRequestAsync(HttpRequest request, string readBody, long uploadLimit, long bodyLimit)
+        // LeanServer reuses its headers. Snapshot immutable strings now, and defer the lower-case
+        // lookups and mutable map until the request actually needs them.
+        private sealed class HeaderSnapshot : ScriptMap.DeferredMap
+        {
+            private readonly string[] pairs;
+            private int used;
+
+            internal HeaderSnapshot(IHeaderDictionary source)
+            {
+                pairs = new string[source.Count * 2];
+                if (source is LeanHeaders lean)
+                {
+                    foreach (var h in lean) Add(h.Key, h.Value.ToString());
+                }
+                else
+                {
+                    foreach (var h in source) Add(h.Key, h.Value.ToString());
+                }
+            }
+
+            private void Add(string name, string value)
+            {
+                pairs[used++] = name;
+                pairs[used++] = value;
+            }
+
+            internal override object ReadField(string name)
+            {
+                // Match the materialized map's lower-case keys and last-write wins.
+                for (int i = used - 2; i >= 0; i -= 2)
+                    if (string.Equals(pairs[i], name, StringComparison.OrdinalIgnoreCase)
+                        && LowerHeaderName(pairs[i]) == name) return pairs[i + 1];
+                return null;
+            }
+
+            internal override ScriptMap Materialize()
+            {
+                var headers = new ScriptMap(used / 2);
+                for (int i = 0; i < used; i += 2) headers[LowerHeaderName(pairs[i])] = pairs[i + 1];
+                return headers;
+            }
+        }
+
+        private static ValueTask<ScriptMap> BuildRequestAsync(HttpRequest request, string readBody, long uploadLimit, long bodyLimit)
         {
             // A request with no query string or cookies doesn't make the server parse them.
-            var query = request.QueryString.HasValue ? request.Query.ToScriptMap(q => q.Key, q => RequestValue(q.Value)) : new ScriptMap();
-            var headers = new ScriptMap(request.Headers.Count);
-            foreach (var h in request.Headers) headers[LowerHeaderName(h.Key)] = h.Value.ToString();
-            var cookies = request.Headers.Cookie.Count == 0 ? new ScriptMap() : request.Cookies.ToScriptMap(c => c.Key, c => (object)c.Value);
-            var form = new ScriptMap();
-            var files = new ScriptMap(StringComparer.Ordinal);
-            string body = readBody ?? string.Empty;
+            var query = request.QueryString.HasValue ? request.Query.ToScriptMap(q => q.Key, q => RequestValue(q.Value)) : null;
+            var source = request.Headers;
+            var headers = source.Count == 0 ? ScriptMap.EmptyMap : new HeaderSnapshot(source);
+            var cookies = source.Cookie.Count == 0 ? null : request.Cookies.ToScriptMap(c => c.Key, c => (object)c.Value);
 
-            bool formContent = readBody == null && !string.IsNullOrEmpty(request.ContentType) && request.HasFormContentType;
+            // Only enter the body reader for forms or a possible body, regardless of HTTP method.
+            if (readBody == null)
+            {
+                bool formContent = !string.IsNullOrEmpty(request.ContentType) && request.HasFormContentType;
+                if (formContent || request.ContentLength > 0 || source.ContainsKey("Transfer-Encoding") ||
+                    request.HttpContext.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true)
+                    return ReadWithBodyAsync(request, query, headers, cookies, formContent, uploadLimit, bodyLimit);
+            }
+            return ValueTask.FromResult(BuildRequest(request, query, headers, cookies, null, null, readBody ?? string.Empty));
+        }
+
+        private static async ValueTask<ScriptMap> ReadWithBodyAsync(HttpRequest request, ScriptMap query, ScriptMap.DeferredValue headers,
+            ScriptMap cookies, bool formContent, long uploadLimit, long bodyLimit)
+        {
             if (formContent && !IsUrlEncodedForm(request))
             {
                 // A multipart post: text fields go to $request.form and files to $request.files, within http.upload_limit.
@@ -1307,36 +1409,38 @@ namespace KScript.Pages
                     MultipartBodyLengthLimit = wireLimit,
                     ValueLengthLimit = MaxLiveBodyBytes,
                 }).ReadFormAsync(request.HttpContext.RequestAborted);
+                var form = new ScriptMap(f.Count);
                 foreach (var kv in f) form[kv.Key] = RequestValue(kv.Value);
                 if (f.Files.Sum(file => file.Length) > uploadLimit) throw new BadHttpRequestException("The request is too large.", 413);
-                files = await ReadFilesAsync(request, f) ?? throw new BadHttpRequestException("A file has no input name.", 400);
-            }
-            else if (formContent)
-            {
-                // An ordinary form post: $request.body keeps the text as sent, and the fields are read from it.
-                body = await ReadBodyAsync(request, bodyLimit);
-                foreach (var kv in UrlEncodedForm(body)) form[kv.Key] = kv.Value;
-            }
-            else if (readBody == null && (request.ContentLength > 0 || request.Headers.ContainsKey("Transfer-Encoding") ||
-                     request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true))
-            {
-                body = await ReadBodyAsync(request, bodyLimit);
+                var files = await ReadFilesAsync(request, f) ?? throw new BadHttpRequestException("A file has no input name.", 400);
+                return BuildRequest(request, query, headers, cookies, form, files, string.Empty);
             }
 
+            // An ordinary form post keeps both the original text and the fields read from it.
+            string body = await ReadBodyAsync(request, bodyLimit);
+            return BuildRequest(request, query, headers, cookies, formContent ? UrlEncodedForm(body) : null, null, body);
+        }
+
+        private static ScriptMap BuildRequest(HttpRequest request, ScriptMap query, ScriptMap.DeferredValue headers, ScriptMap cookies,
+            ScriptMap form, ScriptMap files, string body)
+        {
+            string path = request.Path.Value ?? "/";
+            var queryString = request.QueryString;
             object[] fields = new object[RequestNames.Length];
             fields[0] = request.Method;
             fields[1] = request.Scheme;
-            fields[2] = request.Path.Value ?? "/";
-            fields[3] = request.QueryString.HasValue ? (request.Path.Value ?? "/") + request.QueryString.Value : fields[2];
-            fields[4] = query;
-            fields[5] = form;
-            fields[6] = files;
+            fields[2] = path;
+            fields[3] = queryString.HasValue ? path + queryString.Value : path;
+            fields[4] = (object)query ?? ScriptMap.EmptyMap;
+            fields[5] = (object)form ?? ScriptMap.EmptyMap;
+            fields[6] = (object)files ?? ScriptMap.EmptyMap;
             fields[7] = headers;
-            fields[8] = cookies;
+            fields[8] = (object)cookies ?? ScriptMap.EmptyMap;
             fields[9] = body;
-            fields[10] = new ScriptMap();
-            var built = ScriptMap.WithSharedNames(RequestNames, fields, RequestFieldCount);
-            LiveActionStream.Bind(request, built);
+            fields[10] = ScriptMap.EmptyMap;
+            var built = ScriptMap.WithSharedNames(RequestNames, fields, RequestFieldCount, deferredValues: true);
+            // Only a live POST can negotiate a stream. Accessing Items creates it on demand.
+            if (IsLiveRequest(request)) LiveActionStream.Bind(request, built);
             return built;
         }
 

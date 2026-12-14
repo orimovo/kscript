@@ -92,11 +92,16 @@ namespace KScript.Auth
 
         #region Request data
 
-        internal string Header(string name) =>
-            Request.TryGetValue("headers", out object h) && h is ScriptMap headers && headers.TryGetValue(name, out object v) ? AuthApp.Text(v) : null;
+        private string RequestField(string field, string name) => Request.MemberReceiver(field) switch
+        {
+            ScriptMap.DeferredMap snapshot => AuthApp.Text(snapshot.ReadField(name)),
+            ScriptMap map when map.TryGetValue(name, out object value) => AuthApp.Text(value),
+            _ => null,
+        };
 
-        private string Cookie(string name) =>
-            Request.TryGetValue("cookies", out object c) && c is ScriptMap cookies && cookies.TryGetValue(name, out object v) ? AuthApp.Text(v) : null;
+        internal string Header(string name) => RequestField("headers", name);
+
+        private string Cookie(string name) => RequestField("cookies", name);
 
         /// <summary>The token in an <c>Authorization: Bearer</c> header, or null.</summary>
         public string BearerToken
@@ -104,7 +109,7 @@ namespace KScript.Auth
             get
             {
                 string header = Header("authorization") ?? string.Empty;
-                return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header.Substring(7).Trim() : null;
+                return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header.AsSpan(7).Trim().ToString() : null;
             }
         }
 
