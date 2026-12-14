@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Unicode;
 
 using KScript.Metadata;
 using KScript.Runtime;
@@ -7,16 +9,49 @@ using KScript.Runtime;
 namespace KScript.Net
 {
     /// <summary>The answer to <c>@api()</c>: <c>.status</c>, <c>.is_ok</c>, <c>.body</c>, <c>->convert(from: json)</c>, <c>->header(name)</c>.</summary>
-    public sealed class ResponseValue : IKObject, IConvertibleText
+    public sealed class ResponseValue : IKObject, IJsonSource
     {
         public ResponseValue(string url, int status, string reason, string body, ScriptMap headers, byte[] bytes = null)
         {
             Url = url;
             Status = status;
             Reason = reason;
-            Body = body;
+            this.body = body;
             Bytes = bytes;
-            Headers = headers;
+            this.headers = headers;
+        }
+
+        // The HTTP message is disposed before the script sees its reply. Keep
+        // detached values only, never the content, connection or request.
+        internal ResponseValue(string url, HttpResponseMessage response, string text, byte[] bytes)
+            : this(url, (int)response.StatusCode, response.ReasonPhrase, text, null, bytes)
+        {
+            decodeUtf8 = text == null;
+            var content = response.Content.Headers;
+            // The transport owns this response exclusively and disposes it after
+            // reading. Its response headers are standalone. Content headers refer
+            // back to the body, so detach those values before releasing the stream.
+            pendingHeaders = response.Headers;
+            if (!TrySnapshotCommonHeaders(content)) contentHeaders = content.ToArray();
+        }
+
+        // ReadResponse already parsed type and length. Keep their single
+        // values inline in enumeration order without building an array of arrays.
+        // Other headers still need the normal parsing and joining rules.
+        private bool TrySnapshotCommonHeaders(HttpContentHeaders content)
+        {
+            var fields = content.NonValidated;
+            if (fields.Count > 2) return false;
+            KeyValuePair<string, string> first = default;
+            foreach (var field in fields)
+            {
+                if (field.Key is not ("Content-Type" or "Content-Length") || field.Value.Count != 1) return false;
+                var pair = new KeyValuePair<string, string>(field.Key, field.Value.ToString());
+                if (first.Key == null) first = pair;
+                else secondContentHeader = pair;
+            }
+            firstContentHeader = first;
+            return true;
         }
 
         public string Url { get; }
@@ -24,12 +59,56 @@ namespace KScript.Net
         string IConvertibleText.Text => Body;
 
         string IConvertibleText.Described => $"The response from {Url}";
+
+        bool IJsonSource.TryReadJson(out object value) => TryReadJson(out value);
+
+        internal bool TryReadJson(out object value)
+        {
+            // ReadResponse decodes BOMs and other charsets itself. Invalid UTF-8
+            // needs Body's replacement characters, even in property names.
+            if (decodeUtf8 && Utf8.IsValid(Bytes)) return Values.TryReadJson(Bytes, out value);
+            value = null;
+            return false;
+        }
+
         public int Status { get; }
         public string Reason { get; }
-        public string Body { get; }
+        private readonly bool decodeUtf8;
+        private string body;
+        public string Body => decodeUtf8 ? body ??= Encoding.UTF8.GetString(Bytes) : body;
         private byte[] Bytes { get; }
         internal byte[] BinaryBody => Bytes ?? Encoding.UTF8.GetBytes(Body ?? string.Empty);
-        public ScriptMap Headers { get; }
+        private HttpResponseHeaders pendingHeaders;
+        private KeyValuePair<string, string> firstContentHeader, secondContentHeader;
+        private KeyValuePair<string, IEnumerable<string>>[] contentHeaders;
+        private ScriptMap headers;
+        public ScriptMap Headers
+        {
+            get
+            {
+                var pending = Volatile.Read(ref pendingHeaders);
+                if (pending == null) return headers;
+                // Lazy parsing of HttpHeaders must also be serialized. Publish
+                // one mutable script map to every accessor of this reply.
+                lock (pending)
+                {
+                    if (headers == null)
+                    {
+                        var map = new ScriptMap(StringComparer.OrdinalIgnoreCase);
+                        foreach (var h in pending) AddHeader(map, h.Key, h.Value);
+                        if (contentHeaders != null)
+                            foreach (var h in contentHeaders) AddHeader(map, h.Key, h.Value);
+                        if (firstContentHeader.Key != null) map[firstContentHeader.Key] = firstContentHeader.Value;
+                        if (secondContentHeader.Key != null) map[secondContentHeader.Key] = secondContentHeader.Value;
+                        headers = map;
+                        firstContentHeader = secondContentHeader = default;
+                        contentHeaders = null;
+                        Volatile.Write(ref pendingHeaders, null);
+                    }
+                    return headers;
+                }
+            }
+        }
 
         public bool Ok => Status >= 200 && Status < 300;
 
@@ -101,15 +180,15 @@ namespace KScript.Net
         /// </summary>
         internal static void AddHeader(ScriptMap headers, string name, IEnumerable<string> values)
         {
-            List<string> all = values.ToList();
             if (string.Equals(name, "Set-Cookie", StringComparison.OrdinalIgnoreCase))
             {
+                List<string> all = values.ToList();
                 if (headers.TryGetValue(name, out object existing))
                     all.InsertRange(0, Values.Unwrap(existing) is List<object> list ? list.Select(Values.ToStr) : new[] { Values.ToStr(existing) });
                 headers[name] = all.Count == 1 ? all[0] : all.Select(v => (object)v).ToList();
                 return;
             }
-            headers[name] = string.Join(", ", all);
+            headers[name] = values is string[] { Length: 1 } one ? one[0] : string.Join(", ", values);
         }
 
         internal static readonly (string Name, string Type, string Description)[] Fields =
@@ -151,14 +230,19 @@ namespace KScript.Net
         /// (<see cref="OutboundPolicy"/>), and marks the request so its connections are checked again: a name can
         /// resolve to another address by the time it connects, and a redirect can lead anywhere.
         /// </summary>
-        private static void Guard(HttpRequestMessage request, CancellationToken stop)
+        private static async Task Guard(HttpRequestMessage request, CancellationToken stop)
         {
             if (OutboundPolicy.Current is not OutboundPolicy policy) return;
             string host = request.RequestUri.IdnHost;
             System.Net.IPAddress[] addresses;
             try
             {
-                addresses = OutboundPolicy.Resolve(host, stop);
+                // An explicitly permitted host accepts every address. The connection
+                // still carries the policy so a redirect to another host is checked.
+                string bare = host.Trim('[', ']');
+                addresses = policy.Allows(host) ? Array.Empty<System.Net.IPAddress>()
+                    : System.Net.IPAddress.TryParse(bare, out var ip) ? [ip]
+                    : await System.Net.Dns.GetHostAddressesAsync(bare, stop).ConfigureAwait(false);
             }
             catch (System.Net.Sockets.SocketException ex)
             {
@@ -259,7 +343,8 @@ namespace KScript.Net
                       <echo>{ $reply->check().status }</echo>
                     </kscript>
                     """,
-            }, Api);
+            }, Api).AsyncHandler = c => c.Args.Count == 1 && c.Named.Count == 0
+                ? ApiAsync(c, c.Str(0), null) : ApiCall(c, suspend: true);
             p.Command("query_string", "map", "A map as a URL query: a=1&b=two. A list is written once per item (tag=a&tag=b), the form @parse_query reads back.", KType.String, c => QueryString(c.Map(0)));
 
             p.Command("download", "url, to, overwrite?: bool, timeout?: duration", "Downloads a URL to a file and returns the file's full path. Folders are created as needed, and a relative path is from the script's folder. overwrite: false keeps a file that is already there. timeout: is how long the whole download may take (30 minutes unless given), so a server that stops answering can't hold the script forever.", KType.String, c =>
@@ -287,7 +372,7 @@ namespace KScript.Net
                 try
                 {
                     using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-                    Guard(request, timeout.Token);
+                    Guard(request, timeout.Token).GetAwaiter().GetResult();
                     KScript.Runtime.ServeLoad.Waiting();
                     using HttpResponseMessage response = Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).GetAwaiter().GetResult();
                     if (!response.IsSuccessStatusCode)
@@ -333,7 +418,8 @@ namespace KScript.Net
         private static readonly string[] Encodings = { "json", "form", "multipart" };
 
         /// <summary>The named shorthands of @api, after url and options, in their places in the signature.</summary>
-        private static readonly string[] ApiShorthands = { "post", "put", "patch", "delete", "bearer", "timeout", "retries", "as", "encoding", "query" };
+        private static readonly string[] ApiMethods = ["post", "put", "patch", "delete"];
+        private static readonly string[] ApiShorthands = [.. ApiMethods, "bearer", "timeout", "retries", "as", "encoding", "query"];
 
         /// <summary>A map's name and value pairs, a list giving one pair per item, leaving out nulls.</summary>
         private static IEnumerable<(string Key, object Value)> Pairs(ScriptMap map) => map.Where(kv => kv.Value != null)
@@ -398,8 +484,14 @@ namespace KScript.Net
             return multipart;
         }
 
-        private static object Api(CallContext c)
+        private static object Api(CallContext c) => ApiCall(c, suspend: false).GetAwaiter().GetResult();
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private static async ValueTask<object> ApiCall(CallContext c, bool suspend)
         {
+            // Only local routes and stubs can observe an omitted options map.
+            if (c.Args.Count == 1 && c.Named.Count == 0)
+                return Api(c, c.Str(0), null);
             var options = c.Arg(1) == null ? new ScriptMap(StringComparer.Ordinal) : new ScriptMap(c.Map(1), StringComparer.Ordinal);
             // The method and body are named arguments now: @api($url, post: $note), not options: { method: 'POST', body: $note }.
             if (options.ContainsKey("method") || options.ContainsKey("body"))
@@ -414,9 +506,9 @@ namespace KScript.Net
             // post: null and delete: false send nothing, so a helper can pass its own arguments straight on.
             bool Sent(string method) => Given(method) && Values.Unwrap(Named(method)) is not (null or false);
             // post:, put:, patch: and delete: are one group in the signature, so the call has been checked for two of them.
-            string[] methods = new[] { "post", "put", "patch", "delete" }.Where(Sent).ToArray();
-            foreach (string method in methods)
+            foreach (string method in ApiMethods)
             {
+                if (!Sent(method)) continue;
                 Set("method", method.ToUpperInvariant(), method);
                 object body = Named(method);
                 if (!(method == "delete" && body is bool)) Set("body", body, method);
@@ -433,13 +525,15 @@ namespace KScript.Net
             if (Given("retries")) Set("retries", Named("retries"), "retries");
             if (Given("encoding")) Set("encoding", Named("encoding"), "encoding");
             if (Given("query")) Set("query", Named("query"), "query");
-            ResponseValue response = Api(c, c.Str(0), options);
+            ResponseValue response = suspend
+                ? (ResponseValue)await ApiAsync(c, c.Str(0), options).ConfigureAwait(false)
+                : Api(c, c.Str(0), options);
             if (!Given("as")) return response;
             if (!response.Ok) throw new KScriptException($"{response.Url} answered {response.Status} {response.Reason}.", ErrorTypes.Network) { Fields = { ["status"] = (double)response.Status } };
             object data;
             try
             {
-                data = Values.ParseJson(response.Body);
+                if (!response.TryReadJson(out data)) data = Values.ParseJson(response.Body);
             }
             catch (KScriptException ex)
             {
@@ -450,29 +544,51 @@ namespace KScript.Net
 
         private static ResponseValue Api(CallContext c, string url, ScriptMap options)
         {
-            url = WithQuery(c, url, options);
-            if (url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)) return Local(c, url, options);
+            var pending = ApiAsync(c, url, options);
+            if (pending.IsCompleted) return (ResponseValue)pending.GetAwaiter().GetResult();
+            ServeLoad.Waiting();
+            // A pooled ValueTask must be awaited or converted to a Task before
+            // blocking. Only the synchronous interpreter needs this bridge.
+            return (ResponseValue)pending.AsTask().GetAwaiter().GetResult();
+        }
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private static async ValueTask<object> ApiAsync(CallContext c, string url, ScriptMap options)
+        {
+            if (options != null) url = WithQuery(c, url, options);
+            if (url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal))
+                return Local(c, url, options ?? new ScriptMap(StringComparer.Ordinal));
             if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
                 throw c.Error($"@api() needs an http:// or https:// address, or a path on this app such as '/api/notes', but got '{url}'.", ErrorTypes.Argument);
 
-            string method = options.TryGetValue("method", out object m) && m != null ? Values.ToStr(m).ToUpperInvariant() : "GET";
-            double retries, seconds, delay;
-            ReadRequestLimits(c, options, method, out retries, out seconds, out delay);
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(c.Interpreter.Options.Cancellation);
-            timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
+            string method = options != null && options.TryGetValue("method", out object m) && m != null ? Values.ToStr(m).ToUpperInvariant() : "GET";
+            ReadRequestLimits(c, options, method, out double retries, out double seconds, out double delay);
+            var cancellation = c.Interpreter.Options.Cancellation;
+            var limit = TimeSpan.FromSeconds(seconds);
+            using var timeout = RequestDeadline.Current?.Covers(cancellation, limit) == true
+                ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            timeout?.CancelAfter(limit);
+            var stop = timeout?.Token ?? cancellation;
             try
             {
+                if (options == null)
+                {
+                    stop.ThrowIfCancellationRequested();
+                    if (c.Host.Items.GetValueOrDefault(HttpStubKey) is ICallable stub)
+                        return StubResponse(c, stub, uri, method, new ScriptMap(StringComparer.Ordinal));
+                    using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                    return await SendRequest(c, uri, request, stop, DefaultMaxResponseBytes).ConfigureAwait(false);
+                }
                 for (int attempt = 0; ; attempt++)
                 {
-                    timeout.Token.ThrowIfCancellationRequested();
+                    stop.ThrowIfCancellationRequested();
                     try
                     {
-                        ResponseValue response = Send(c, uri, method, options, timeout.Token);
+                        ResponseValue response = await Send(c, uri, method, options, stop).ConfigureAwait(false);
                         if (attempt >= retries || response.Status is not (408 or 429 or 502 or 503 or 504)) return response;
                     }
                     catch (KScriptException ex) when (ex.Type == "Network" && attempt < retries) { }
-                    KScript.Runtime.ServeLoad.Waiting();
-                    Task.Delay(TimeSpan.FromSeconds(delay), timeout.Token).GetAwaiter().GetResult();
+                    await Task.Delay(TimeSpan.FromSeconds(delay), stop).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (!c.Interpreter.Options.Cancellation.IsCancellationRequested)
@@ -484,13 +600,13 @@ namespace KScript.Net
         private static void ReadRequestLimits(CallContext c, ScriptMap options, string method, out double retries, out double seconds, out double delay)
         {
             if (!IsToken(method)) throw c.Error($"method '{method}' isn't an HTTP method. Use GET, POST, PUT, PATCH or DELETE.", ErrorTypes.Argument);
-            retries = options.GetValueOrDefault("retries") is object count ? Values.ToNumber(count, "retries") : 0;
+            retries = options?.GetValueOrDefault("retries") is object count ? Values.ToNumber(count, "retries") : 0;
             if (retries < 0 || retries > 10 || retries != Math.Truncate(retries))
                 throw c.Error("retries must be a whole number from 0 to 10.", ErrorTypes.Argument);
             if (retries > 0 && method is not ("GET" or "HEAD" or "OPTIONS"))
                 throw c.Error("Automatic retries require GET, HEAD, or OPTIONS.", ErrorTypes.Argument);
-            seconds = options.TryGetValue("timeout", out object t) && t != null ? Duration.Seconds(t, "timeout") : 100;
-            delay = options.GetValueOrDefault("retry_delay") is object wait ? Duration.Seconds(wait, "retry_delay") : 0.1;
+            seconds = options != null && options.TryGetValue("timeout", out object t) && t != null ? Duration.Seconds(t, "timeout") : 100;
+            delay = options?.GetValueOrDefault("retry_delay") is object wait ? Duration.Seconds(wait, "retry_delay") : 0.1;
             if (delay < 0 || seconds <= 0 || !double.IsFinite(seconds) || !double.IsFinite(delay))
                 throw c.Error("timeout must be positive and retry_delay must be nonnegative.", ErrorTypes.Argument);
             if (seconds > MaxWait || delay > MaxWait) throw c.Error("timeout and retry_delay can be at most 24 days.", ErrorTypes.Argument);
@@ -506,12 +622,13 @@ namespace KScript.Net
         private static bool IsToken(string text) =>
             text.Length > 0 && text.All(ch => ch < 127 && (char.IsAsciiLetterOrDigit(ch) || "!#$%&'*+-.^_`|~".Contains(ch)));
 
-        private static ResponseValue Send(CallContext c, Uri uri, string method, ScriptMap options, CancellationToken stop)
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private static async ValueTask<ResponseValue> Send(CallContext c, Uri uri, string method, ScriptMap options, CancellationToken stop)
         {
             if (c.Host.Items.GetValueOrDefault(HttpStubKey) is ICallable stub)
                 return StubResponse(c, stub, uri, method, options);
 
-            using var request = new HttpRequestMessage(new HttpMethod(method), uri);
+            using var request = new HttpRequestMessage(HttpMethod.Parse(method), uri);
             string contentType = null;
             if (options.GetValueOrDefault("headers") is ScriptMap headers)
             {
@@ -529,7 +646,7 @@ namespace KScript.Net
                 {
                     request.Content = FormBody(c, body, encoding);
                     // A multipart body's boundary is in its own Content-Type, so only a form's may be replaced.
-                    if (contentType == null || encoding == "multipart") return SendRequest(c, uri, request, stop, MaxSize(c, options));
+                    if (contentType == null || encoding == "multipart") return await SendRequest(c, uri, request, stop, MaxSize(c, options)).ConfigureAwait(false);
                     defaultType = request.Content.Headers.ContentType.ToString();
                 }
                 else if (Base64Type.TryDecodeBytes(body, out byte[] binary))
@@ -547,7 +664,7 @@ namespace KScript.Net
                     throw c.Error($"Content-Type '{contentType}' isn't a content type. Write one such as application/json.", ErrorTypes.Argument);
                 request.Content.Headers.ContentType = type;
             }
-            return SendRequest(c, uri, request, stop, MaxSize(c, options));
+            return await SendRequest(c, uri, request, stop, MaxSize(c, options)).ConfigureAwait(false);
         }
 
         /// <summary>The most bytes of response body @api reads unless max_size says otherwise.</summary>
@@ -565,33 +682,61 @@ namespace KScript.Net
             return (long)size;
         }
 
-        private static ResponseValue SendRequest(CallContext c, Uri uri, HttpRequestMessage request, CancellationToken stop, long maxSize)
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private static async ValueTask<ResponseValue> SendRequest(CallContext c, Uri uri, HttpRequestMessage request, CancellationToken stop, long maxSize)
         {
             try
             {
-                Guard(request, stop);
-                KScript.Runtime.ServeLoad.Waiting();
-                using HttpResponseMessage response = Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop).GetAwaiter().GetResult();
-                if (response.Content.Headers.ContentLength > maxSize) throw TooLarge(uri, maxSize);
-                try
-                {
-                    // Read into memory up to the limit, then both forms come from that one copy.
-                    response.Content.LoadIntoBufferAsync(maxSize).WaitAsync(stop).GetAwaiter().GetResult();
-                }
-                catch (HttpRequestException) when (!stop.IsCancellationRequested)
-                {
-                    throw TooLarge(uri, maxSize);
-                }
-                byte[] bytes = response.Content.ReadAsByteArrayAsync(stop).GetAwaiter().GetResult();
-                string text = response.Content.ReadAsStringAsync(stop).GetAwaiter().GetResult();
-                var responseHeaders = new ScriptMap(StringComparer.OrdinalIgnoreCase);
-                foreach (var header in response.Headers.Concat(response.Content.Headers)) ResponseValue.AddHeader(responseHeaders, header.Key, header.Value);
-                return new ResponseValue(uri.OriginalString, (int)response.StatusCode, response.ReasonPhrase, text, responseHeaders, bytes);
+                await Guard(request, stop).ConfigureAwait(false);
+                using HttpResponseMessage response = await Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false);
+                return await ReadResponse(uri, response, stop, maxSize).ConfigureAwait(false);
             }
             catch (HttpRequestException ex)
             {
                 throw new KScriptException($"Couldn't reach {uri}: {ex.Message}", ErrorTypes.Network);
             }
+        }
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        internal static async ValueTask<ResponseValue> ReadResponse(Uri uri, HttpResponseMessage response, CancellationToken stop, long maxSize)
+        {
+            HttpContent content = response.Content;
+            long? length = content.Headers.ContentLength;
+            if (length > maxSize) throw TooLarge(uri, maxSize);
+            string charset = content.Headers.ContentType?.CharSet;
+            bool utf8 = charset == null || charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase);
+            byte[] bytes;
+            string text = null;
+            // The HTTP/1.1 handler bounds the stream to the advertised length.
+            // Avoid a second copy for small fixed-length replies. Chunked and
+            // compressed responses still go through the bounded buffer below.
+            if (utf8 && length is > 0 and <= 65536 && response.Version == System.Net.HttpVersion.Version11
+                && response.IsSuccessStatusCode && (int)response.StatusCode != 204
+                && response.RequestMessage?.Method != HttpMethod.Head && !response.Headers.Contains("Transfer-Encoding")
+                && !content.Headers.Contains("Content-Encoding"))
+            {
+                bytes = new byte[(int)length.Value];
+                Stream stream = await content.ReadAsStreamAsync(stop).ConfigureAwait(false);
+                try { await stream.ReadExactlyAsync(bytes, stop).ConfigureAwait(false); }
+                catch (IOException ex) { throw new KScriptException($"Couldn't reach {uri}: {ex.Message}", ErrorTypes.Network); }
+                if (HasPreamble(bytes))
+                {
+                    using var copy = new ByteArrayContent(bytes);
+                    copy.Headers.ContentType = content.Headers.ContentType;
+                    text = await copy.ReadAsStringAsync(stop).ConfigureAwait(false);
+                }
+            }
+            else
+            {
+                try { await content.LoadIntoBufferAsync(maxSize).WaitAsync(stop).ConfigureAwait(false); }
+                catch (HttpRequestException) when (!stop.IsCancellationRequested) { throw TooLarge(uri, maxSize); }
+                bytes = await content.ReadAsByteArrayAsync(stop).ConfigureAwait(false);
+                if (!utf8 || HasPreamble(bytes)) text = await content.ReadAsStringAsync(stop).ConfigureAwait(false);
+            }
+            return new ResponseValue(uri.OriginalString, response, text, bytes);
+
+            static bool HasPreamble(byte[] data) => data is [0xef, 0xbb, 0xbf, ..] or [0xff, 0xfe, ..]
+                or [0xfe, 0xff, ..] or [0, 0, 0xfe, 0xff, ..];
         }
 
         /// <summary>
