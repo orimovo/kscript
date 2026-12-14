@@ -38,6 +38,21 @@ namespace KScript.Data
             }
         }
 
+        public override async ValueTask<ConnectionLease> OpenAsync(DatabaseSettings settings, CancellationToken token)
+        {
+            var connection = new MySqlConnection(settings.ConnectionString);
+            try
+            {
+                await connection.OpenAsync(token);
+                return new ConnectionLease(connection);
+            }
+            catch
+            {
+                await connection.DisposeAsync();
+                throw;
+            }
+        }
+
         public override void ClearPools() => MySqlConnection.ClearAllPools();
 
         public override string ColumnType(Column column, bool indexed) => column.Kind switch

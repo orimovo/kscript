@@ -23,7 +23,13 @@ namespace KScript.Data
 
         public virtual string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
 
-        public virtual string Parameter(int number) => "@p" + number.ToString(CultureInfo.InvariantCulture);
+        // Command construction and SQL generation use the same names. Bound the cache
+        // so an unusually large IN list cannot increase its lifetime footprint.
+        private static readonly string[] ParameterNames = Enumerable.Range(0, 64)
+            .Select(i => "@p" + i.ToString(CultureInfo.InvariantCulture)).ToArray();
+
+        public virtual string Parameter(int number) => (uint)number < ParameterNames.Length
+            ? ParameterNames[number] : "@p" + number.ToString(CultureInfo.InvariantCulture);
 
         // SQL literals live as long as their scripts. Dynamically built SQL must be collectible.
         private readonly ConditionalWeakTable<string, SqlTemplate> templates = new();
@@ -35,6 +41,18 @@ namespace KScript.Data
         }
 
         public abstract DbConnection Open(DatabaseSettings settings);
+
+        public virtual ValueTask<ConnectionLease> OpenAsync(DatabaseSettings settings, CancellationToken token) =>
+            ValueTask.FromResult(new ConnectionLease(Open(settings)));
+
+        internal readonly struct ConnectionLease(DbConnection connection, PostgresDialect.SourcePool owner = null) : IAsyncDisposable
+        {
+            public DbConnection Connection => connection;
+
+            public ValueTask DisposeAsync() => owner == null
+                ? connection.DisposeAsync()
+                : owner.ReturnAsync((Npgsql.NpgsqlConnection)connection);
+        }
 
         /// <summary>Closes the connections kept in pools, so a database can be dropped or a file deleted.</summary>
         public abstract void ClearPools();
