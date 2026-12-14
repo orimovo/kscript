@@ -126,10 +126,12 @@ namespace KScript.Runtime
         internal ValueTask<ControlSignal> ExecuteNodesSignalledAsync(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module, bool scratch = false) =>
             PlanFor(nodes, module)?.Run(scope) ?? ValueTask.FromResult(ExecuteNodesSignalled(nodes, scope, module, scratch));
 
+        internal bool CanPlanRequest(Module module) =>
+            ReferenceEquals(module.Interpreter, this) && Options.Debugger == null && Options.Compile != Compilation.Off && Timing.Timings.Recorder == null;
+
         internal RequestPlan PlanFor(IReadOnlyList<MarkupNode> nodes, Module module)
         {
-            if (!ReferenceEquals(module.Interpreter, this) || Options.Debugger != null || Options.Compile == Compilation.Off || Timing.Timings.Recorder != null)
-                return null;
+            if (!CanPlanRequest(module)) return null;
             var plans = requestPlans ??= new();
             if (!plans.TryGetValue(nodes, out RequestPlan plan))
             {
@@ -138,6 +140,49 @@ namespace KScript.Runtime
                 plan = plans.GetValue(nodes, list => owner.Interpreter.CompileRequest(list, owner));
             }
             return plan;
+        }
+
+        // An expression body has no return statement to step over. Suspend only
+        // at a package command, optionally followed by a single field read.
+        internal RequestPlan PlanExpression(ExprNode expression, EvalContext ctx)
+        {
+            var member = expression as MemberNode;
+            if ((member?.Target ?? expression) is not CommandCallNode { ArgumentList: not null } command
+                || command.Name.Contains('.') || !ctx.Module.Commands.TryGetValue(command.Name, out var builtin)
+                || builtin.AsyncHandler == null) return null;
+            var site = new CallSite(command, command.Arguments, ctx);
+            return new RequestPlan([Run], Options, tailParameter: null);
+
+            [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+            async ValueTask<RequestResult> Run(Scope scope)
+            {
+                Step();
+                ExprNode at = expression;
+                try
+                {
+                    if (member != null) Step();
+                    at = command;
+                    // As EvaluateCommandCall, bind in the live scope and resolve
+                    // after all arguments, even if a local now shadows the command.
+                    var (args, named) = EvaluateArguments(command.Arguments, scope, ctx, command.Name);
+                    object target = ResolveUndotted(command.Name, scope, ctx, command);
+                    object value;
+                    if (target is CommandDefinition { AsyncHandler: { } handler } definition)
+                    {
+                        var call = BindRequestCommand(definition, args, named, scope, ctx.Module, site);
+                        value = await handler(call);
+                        Ownership.AfterCall(call);
+                    }
+                    else value = CallResolved(target, command.Name, args, named, scope, ctx, command, site);
+                    if (member != null)
+                    {
+                        at = member;
+                        value = value is ScriptMap.DeferredMap snapshot ? snapshot.ReadField(member.Name) : ReadMember(member, value, scope, ctx);
+                    }
+                    return new RequestResult(null, Returned: true, Value: value);
+                }
+                catch (Exception ex) when (RequestError(ex, at, ctx, out var wrapped)) { throw wrapped; }
+            }
         }
 
         // A straight-line body can suspend at a command, including a command underneath
@@ -480,6 +525,15 @@ namespace KScript.Runtime
             }
         }
 
+        private CallContext BindRequestCommand(CommandDefinition definition, IReadOnlyList<object> args,
+            ScriptMap named, Scope scope, Module module, CallSite site)
+        {
+            var call = ArgumentBinder.Bind(definition.Info, new CallContext(this, definition.Name, args, named, scope, module) { Site = site });
+            call.Site = site;
+            CallableInfoCheck(definition.Info, call);
+            return call;
+        }
+
         private RequestValue<Scope> CompileCommand(CommandCallNode command, EvalContext ctx, bool readsFirst)
         {
             string name = command.Name;
@@ -545,9 +599,7 @@ namespace KScript.Runtime
                 }
                 if (target is CommandDefinition { AsyncHandler: { } handler } definition)
                 {
-                    CallContext call = ArgumentBinder.Bind(definition.Info, new CallContext(this, definition.Name, (IReadOnlyList<object>)positional ?? args, named, scope, ctx.Module) { Site = site });
-                    call.Site = site;
-                    CallableInfoCheck(definition.Info, call);
+                    var call = BindRequestCommand(definition, (IReadOnlyList<object>)positional ?? args, named, scope, ctx.Module, site);
                     object result = await handler(call);
                     Ownership.AfterCall(call);
                     return result;
@@ -602,10 +654,18 @@ namespace KScript.Runtime
             return tailOnly.Value ? plan : null;
         }
 
-        internal Interpreter.RequestPlan AsyncPlan(Interpreter interpreter, object[] args) =>
-            catches.Length == 0 && TypeCatches is not { Count: > 0 } && ValueExpression == null
-            && (Parameters.Count == 0 && args.Length == 0 || shared.parameterPlan?.Names is string[] names && args.Length == names.Length)
-                ? interpreter.PlanFor(body, Module) : null;
+        // Expression-bodied functions can share an empty statement list. Cache
+        // the plan on the function so each retains its own expression and origin.
+        private Interpreter.RequestPlan expressionPlan;
+        internal Interpreter.RequestPlan AsyncPlan(Interpreter interpreter, object[] args)
+        {
+            if (catches.Length != 0 || TypeCatches is { Count: > 0 }
+                || !(Parameters.Count == 0 && args.Length == 0 || shared.parameterPlan?.Names is string[] names && args.Length == names.Length))
+                return null;
+            if (ValueExpression == null) return interpreter.PlanFor(body, Module);
+            if (!interpreter.CanPlanRequest(Module)) return null;
+            return expressionPlan ??= interpreter.PlanExpression(ValueExpression, ValueContext);
+        }
 
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
         internal async ValueTask<object> RunRequest(Interpreter interpreter, object[] args, Interpreter.RequestPlan plan, bool borrowSingle = false)
