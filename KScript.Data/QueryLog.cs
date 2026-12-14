@@ -15,8 +15,26 @@ namespace KScript.Data
         private static readonly ConditionalWeakTable<Interpreter, QueryLog> Logs = new ConditionalWeakTable<Interpreter, QueryLog>();
 
         // Keep a snapshot of the bindings, but only construct script maps if @queries() is called.
-        private readonly record struct Entry(string Sql, string Database, object[] Bindings);
-        private readonly Queue<Entry> entries = new();
+        // Store one or two bindings inline. Either can be null. Snapshot never returns an object[].
+        private static readonly object Missing = new();
+        private readonly record struct Entry(string Sql, string Database, object First, object Second)
+        {
+            internal List<object> Values()
+            {
+                if (First is not object[] many)
+                    return Second == Missing ? new List<object>(1) { Shown(First) }
+                        : new List<object>(2) { Shown(First), Shown(Second) };
+                var result = new List<object>(many.Length);
+                foreach (object value in many) result.Add(Shown(value));
+                return result;
+            }
+        }
+
+        // Only immutable scalar values can wait for conversion until @queries() is read.
+        private static object Snapshot(object value) => value is long or int or short or byte or decimal or float
+            ? value : Shown(value);
+        // Three four-reference entries fit the original initial budget of twelve references.
+        private readonly Queue<Entry> entries = new(3);
 
         /// <summary>True once the running test has started its own list.</summary>
         private bool inTest;
@@ -25,13 +43,24 @@ namespace KScript.Data
         {
             if (interpreter == null) return;
             QueryLog log = For(interpreter);
-            var parameters = statement.Parameters;
-            var bindings = parameters.Count == 0 ? Array.Empty<object>() : new object[parameters.Count];
-            for (int i = 0; i < bindings.Length; i++) bindings[i] = Shown(parameters[i]);
+            int count = statement.ParameterCount;
+            object first, second = Missing;
+            if (count == 0) first = Array.Empty<object>();
+            else if (count <= 2)
+            {
+                first = Snapshot(statement.ParameterAt(0));
+                if (count == 2) second = Snapshot(statement.ParameterAt(1));
+            }
+            else
+            {
+                var many = new object[count];
+                for (int i = 0; i < many.Length; i++) many[i] = Snapshot(statement.ParameterAt(i));
+                first = many;
+            }
             lock (log.entries)
             {
                 if (log.entries.Count == Limit) log.entries.Dequeue();
-                log.entries.Enqueue(new Entry(statement.Text, database.Name, bindings));
+                log.entries.Enqueue(new Entry(statement.Text, database.Name, first, second));
             }
         }
 
@@ -56,7 +85,7 @@ namespace KScript.Data
                     result.Add(new ScriptMap(3)
                     {
                         ["sql"] = entry.Sql,
-                        ["bindings"] = new List<object>(entry.Bindings),
+                        ["bindings"] = entry.Values(),
                         ["database"] = entry.Database,
                     });
                 return result;
@@ -65,26 +94,29 @@ namespace KScript.Data
 
         private static QueryLog For(Interpreter interpreter)
         {
-            QueryLog log = Logs.GetValue(interpreter, _ => new QueryLog());
+            QueryLog log = Logs.GetValue(interpreter, static _ => new QueryLog());
             KScriptHost host = interpreter.Host;
-            if (host.TestRunning && !log.inTest)
-            {
-                // A test starts with an empty list, and ends its list when it ends.
-                lock (log.entries)
-                {
-                    log.entries.Clear();
-                    log.inTest = true;
-                }
-                host.AfterTest.Add(() =>
-                {
-                    lock (log.entries)
-                    {
-                        log.entries.Clear();
-                        log.inTest = false;
-                    }
-                });
-            }
+            if (host.TestRunning && !log.inTest) log.StartTest(host);
             return log;
+        }
+
+        // Keep the test cleanup callback off the per-statement allocation path.
+        private void StartTest(KScriptHost host)
+        {
+            lock (entries)
+            {
+                if (inTest) return;
+                entries.Clear();
+                inTest = true;
+            }
+            host.AfterTest.Add(() =>
+            {
+                lock (entries)
+                {
+                    entries.Clear();
+                    inTest = false;
+                }
+            });
         }
     }
 }

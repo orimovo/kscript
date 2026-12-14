@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 
 using KScript.Runtime;
 
@@ -18,21 +20,87 @@ namespace KScript.Data
         internal const string Collation = "kscript_nocase";
 
         /// <summary>One data source (and so one pool) per connection string. The slim builder keeps Native AOT builds free of reflection.</summary>
-        private static readonly ConcurrentDictionary<string, NpgsqlDataSource> Sources = new ConcurrentDictionary<string, NpgsqlDataSource>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<DatabaseSettings.ConnectionKey, SourcePool> Sources = new();
 
         public override string Name => "postgres";
 
-        public override DbConnection Open(DatabaseSettings settings)
+        internal static NpgsqlDataSource Source(DatabaseSettings settings) => Pool(settings).Source;
+
+        private static SourcePool Pool(DatabaseSettings settings)
         {
-            NpgsqlDataSource source = Sources.GetOrAdd(settings.ConnectionString, cs => new NpgsqlSlimDataSourceBuilder(cs).Build());
-            return source.OpenConnection();
+            var key = settings.SourceKey;
+            if (Sources.TryGetValue(key, out var source)) return source;
+            // ConcurrentDictionary factories can run once per racing request. Only
+            // build one pool on cold start, and leave failed builds retryable.
+            lock (Sources)
+            {
+                if (Sources.TryGetValue(key, out source)) return source;
+                var builder = new NpgsqlSlimDataSourceBuilder(key.Text);
+                // Npgsql reuses preparations on the physical pooled connection. Respect an explicit opt-out.
+                var options = builder.ConnectionStringBuilder;
+                if (!options.ShouldSerialize("Max Auto Prepare") && !options.Multiplexing)
+                    options.MaxAutoPrepare = 32;
+                return Sources[key] = new SourcePool(builder.Build());
+            }
+        }
+
+        public override DbConnection Open(DatabaseSettings settings) => Source(settings).OpenConnection();
+
+        public override ValueTask<ConnectionLease> OpenAsync(DatabaseSettings settings, CancellationToken token) =>
+            Pool(settings).OpenAsync(token);
+
+        // Npgsql caches a disposed command on its logical connection. Reuse only closed
+        // wrappers private to RunAsync. CloseAsync still returns the physical connector
+        // to Npgsql for reset after every statement. Never wait for a cached wrapper.
+        internal sealed class SourcePool(NpgsqlDataSource source) : IDisposable
+        {
+            internal NpgsqlDataSource Source => source;
+            private readonly Channel<NpgsqlConnection> idle = Channel.CreateBounded<NpgsqlConnection>(32);
+
+            [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+            internal async ValueTask<ConnectionLease> OpenAsync(CancellationToken token)
+            {
+                if (!idle.Reader.TryRead(out var connection)) connection = source.CreateConnection();
+                try
+                {
+                    await connection.OpenAsync(token);
+                    return new ConnectionLease(connection, this);
+                }
+                catch
+                {
+                    await connection.DisposeAsync();
+                    throw;
+                }
+            }
+
+            [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+            internal async ValueTask ReturnAsync(NpgsqlConnection connection)
+            {
+                bool cached = false;
+                try
+                {
+                    await connection.CloseAsync();
+                    cached = idle.Writer.TryWrite(connection);
+                }
+                finally
+                {
+                    if (!cached) await connection.DisposeAsync();
+                }
+            }
+
+            public void Dispose()
+            {
+                idle.Writer.TryComplete();
+                while (idle.Reader.TryRead(out var connection)) connection.Dispose();
+                source.Dispose();
+            }
         }
 
         public override void ClearPools()
         {
-            foreach (string key in Sources.Keys.ToList())
+            foreach (var key in Sources.Keys)
             {
-                if (Sources.TryRemove(key, out NpgsqlDataSource source)) source.Dispose();
+                if (Sources.TryRemove(key, out SourcePool source)) source.Dispose();
             }
         }
 
@@ -45,7 +113,7 @@ namespace KScript.Data
             _ => "TEXT",
         };
 
-        public override object Bool(bool value) => value;
+        public override object Bool(bool value) => Boxes.Of(value);
 
         /// <summary>Postgres puts nulls last going up: they are put first, as SQLite and MySQL have them.</summary>
         public override string Direction(bool descending) => descending ? " DESC NULLS LAST" : " ASC NULLS FIRST";

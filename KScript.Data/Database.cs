@@ -22,6 +22,21 @@ namespace KScript.Data
 
         public string ConnectionString { get; init; }
 
+        // Reuse the hash across pool lookups without retaining a pool that
+        // ClearPools may have removed. Equal settings still share a pool.
+        internal ConnectionKey SourceKey => field ??= new ConnectionKey(ConnectionString);
+        internal sealed class ConnectionKey(string text) : IEquatable<ConnectionKey>
+        {
+            internal string Text { get; } = text;
+            private readonly int hash = StringComparer.Ordinal.GetHashCode(text);
+            public override int GetHashCode() => hash;
+            public bool Equals(ConnectionKey other) => ReferenceEquals(this, other) || Text == other?.Text;
+            public override bool Equals(object other) => other is ConnectionKey key && Equals(key);
+        }
+
+        // Server settings are reused across requests. Build their lookup key only once.
+        internal ConnectionKey PoolKey => field ??= new ConnectionKey(Dialect.Name + "|" + ConnectionString);
+
         /// <summary>Where the database is, for messages: a file path, or "memory".</summary>
         public string Where { get; init; }
 
@@ -258,7 +273,7 @@ namespace KScript.Data
 
     internal sealed class Database : IKObject
     {
-        private static readonly ConcurrentDictionary<string, Database> Open = new ConcurrentDictionary<string, Database>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<DatabaseSettings.ConnectionKey, Database> Open = new();
 
         /// <summary>For in-memory databases: one connection kept open, so the data lasts while kscript runs.</summary>
         private DbConnection keeper;
@@ -285,7 +300,7 @@ namespace KScript.Data
                 if (testHost.TestFile != null && ForTest(testHost, folder) is Database test) return test.InZoneOf(folder);
             }
             DatabaseSettings settings = DatabaseSettings.Resolve(host, folder, name);
-            return Open.GetOrAdd(settings.Dialect.Name + "|" + settings.ConnectionString, _ => new Database(settings)).InZoneOf(folder);
+            return Open.GetOrAdd(settings.PoolKey, static (_, config) => new Database(config), settings).InZoneOf(folder);
         }
 
         /// <summary>The time zone this database's dates are stored in: the project's (kscript.json "timezone").</summary>
@@ -310,8 +325,9 @@ namespace KScript.Data
         public static string FolderOf(Interpreter interpreter, Module module)
         {
             string folder = module?.Directory ?? interpreter.Host.WorkingDirectory;
-            if (interpreter.EntryModule?.Path is string entry && folder != System.IO.Path.GetDirectoryName(entry) && ProjectConfig.Find(folder) == null)
-                return System.IO.Path.GetDirectoryName(entry);
+            // Module.Directory already caches the directory of its immutable path.
+            if (interpreter.EntryModule is { Path: not null } entry && folder != entry.Directory && ProjectConfig.Find(folder) == null)
+                return entry.Directory;
             return folder;
         }
 
@@ -446,9 +462,14 @@ namespace KScript.Data
             }
             catch (Exception ex) when (ex is DbException || ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException || ex is TimeoutException)
             {
-                string message = ex is Npgsql.PostgresException pg ? pg.MessageText : ex.Message;
-                throw new KScriptException($"Can't open the {Dialect.Name} database '{Name}' ({Settings.Where}): {message.TrimEnd('.')}.", ErrorTypes.Connection, ex);
+                throw ConnectionError(ex);
             }
+        }
+
+        private KScriptException ConnectionError(Exception ex)
+        {
+            string message = ex is Npgsql.PostgresException pg ? pg.MessageText : ex.Message;
+            return new KScriptException($"Can't open the {Dialect.Name} database '{Name}' ({Settings.Where}): {message.TrimEnd('.')}.", ErrorTypes.Connection, ex);
         }
 
         /// <summary>
@@ -492,17 +513,45 @@ namespace KScript.Data
         {
             QueryLog.Note(interpreter, this, statement);
             DbCommand command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = statement.Text;
-            for (int i = 0; i < statement.Parameters.Count; i++)
+            if (transaction != null) command.Transaction = transaction;
+            command.CommandText = statement.PositionalText ?? statement.Text;
+            int count = statement.ParameterCount;
+            if (count != 0 && statement.PositionalText != null && command is Npgsql.NpgsqlCommand pg)
             {
-                DbParameter p = command.CreateParameter();
-                p.ParameterName = "@p" + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                p.Value = statement.Parameters[i] ?? DBNull.Value;
-                command.Parameters.Add(p);
+                BindPositional(pg.Parameters, statement);
+            }
+            else if (count != 0)
+            {
+                var parameters = command.Parameters;
+                for (int i = 0; i < count; i++)
+                {
+                    DbParameter p = command.CreateParameter();
+                    if (statement.PositionalText == null) p.ParameterName = Dialect.Parameter(i + 1);
+                    p.Value = statement.ParameterAt(i) ?? DBNull.Value;
+                    parameters.Add(p);
+                }
             }
             Log?.Add(statement);
             return command;
+        }
+
+        internal static void BindPositional(Npgsql.NpgsqlParameterCollection parameters, SqlStatement statement)
+        {
+            // Rows.ToDb has already chosen the storage type. Keep that exact type
+            // through Npgsql's writer and leave nulls and other types to the provider.
+            for (int i = 0; i < statement.ParameterCount; i++)
+            {
+                switch (statement.ParameterAt(i))
+                {
+                    case long n: parameters.Add(new Npgsql.NpgsqlParameter<long> { TypedValue = n }); break;
+                    case int n: parameters.Add(new Npgsql.NpgsqlParameter<int> { TypedValue = n }); break;
+                    case double n: parameters.Add(new Npgsql.NpgsqlParameter<double> { TypedValue = n }); break;
+                    case string text: parameters.Add(new Npgsql.NpgsqlParameter<string> { TypedValue = text }); break;
+                    case bool b: parameters.Add(new Npgsql.NpgsqlParameter<bool> { TypedValue = b }); break;
+                    case DateTime date: parameters.Add(new Npgsql.NpgsqlParameter<DateTime> { TypedValue = date }); break;
+                    case var other: parameters.AddWithValue(other ?? DBNull.Value); break;
+                }
+            }
         }
 
         private static void Raw(DbConnection connection, DbTransaction transaction, string sql)
@@ -554,42 +603,116 @@ namespace KScript.Data
             {
                 using DbCommand command = Command(connection, transaction, statement, interpreter);
                 using DbDataReader reader = command.ExecuteReader();
-                if (reader.FieldCount == 0) return (object)(double)reader.RecordsAffected;
-                return ReadPlainRows(reader);
+                if (reader.FieldCount == 0) return Boxes.Of((double)reader.RecordsAffected);
+                var rows = new PlainRows(reader, statement);
+                while (reader.Read()) rows.Add(reader);
+                return rows.Finish();
             });
 
-        // @sql returns script values directly. Model queries still need the raw provider types.
-        private static List<object> ReadPlainRows(DbDataReader reader)
+        // Only independent server queries can use this path. The transaction path owns
+        // its connection, including test savepoints, and SQLite performs synchronous I/O.
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        internal async ValueTask<object> RunAsync(Interpreter interpreter, SqlStatement statement, bool readsFirst = false)
         {
-            var rows = new List<object>();
-            if (!reader.Read()) return rows;
-            int count = reader.FieldCount;
-            var names = new string[count];
-            var first = new ScriptMap(count);
-            for (int i = 0; i < count; i++)
+            CancellationToken token = interpreter.Options.Cancellation;
+            token.ThrowIfCancellationRequested();
+            if (Dialect is SqliteDialect || Current(interpreter) != null || (AppFolders.TestHost ?? interpreter.Host).TestRunning)
+                return Run(interpreter, statement);
+
+            ReadingMigration(interpreter.Host);
+            Dialect.ConnectionLease lease;
+            try
             {
-                names[i] = reader.GetName(i);
-                first[names[i]] = KScript.Data.Rows.Plain(reader.GetValue(i));
+                lease = await Dialect.OpenAsync(Settings, token);
             }
-            rows.Add(first);
-            bool unique = first.Count == count;
-            while (reader.Read())
+            catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or TimeoutException)
             {
-                if (unique)
+                token.ThrowIfCancellationRequested();
+                throw ConnectionError(ex);
+            }
+
+            await using (lease)
+            {
+                try
+                {
+                    await using DbCommand command = Command(lease.Connection, null, statement, interpreter);
+                    // Use Npgsql's typed task directly, avoiding the DbDataReader
+                    // adapter on each round trip. Writes can also return rows.
+                    await using DbDataReader reader = command is Npgsql.NpgsqlCommand pg
+                        ? await pg.ExecuteReaderAsync(token)
+                        : await command.ExecuteReaderAsync(token);
+                    if (reader.FieldCount == 0) return Boxes.Of((double)reader.RecordsAffected);
+                    // A direct [0] needs no list. Still consume and convert every row
+                    // so later errors and cancellation remain observable.
+                    if (readsFirst && reader is Npgsql.NpgsqlDataReader && reader.FieldCount <= 64
+                        && statement.Template?.ResultPlan(reader) is SqlRowPlan plan)
+                    {
+                        ScriptMap first = null;
+                        while (await reader.ReadAsync(token))
+                        {
+                            var row = plan.Read(reader);
+                            first ??= row;
+                        }
+                        return new KScript.Runtime.CallSite.FirstItem(first);
+                    }
+                    var rows = new PlainRows(reader, statement);
+                    while (await reader.ReadAsync(token)) rows.Add(reader);
+                    return rows.Finish();
+                }
+                catch (DbException ex)
+                {
+                    token.ThrowIfCancellationRequested();
+                    throw Dialect.Translate(ex, null) ?? new KScriptException(ex.Message, ErrorTypes.Query, ex);
+                }
+            }
+        }
+
+        // @sql returns script values directly. Model queries still need the raw provider types.
+        private struct PlainRows
+        {
+            private readonly int count;
+            private readonly SqlRowPlan plan;
+            private readonly List<object> Items;
+
+            internal PlainRows(DbDataReader reader, SqlStatement statement)
+            {
+                count = reader.FieldCount;
+                if (reader is Npgsql.NpgsqlDataReader && count <= 64)
+                    plan = statement.Template?.ResultPlan(reader);
+                Items = new List<object>(plan?.Capacity ?? 0);
+            }
+
+            internal List<object> Finish()
+            {
+                plan?.ObserveCount(Items.Count);
+                return Items;
+            }
+
+            private string[] names;
+
+            internal void Add(DbDataReader reader)
+            {
+                if (plan != null)
+                {
+                    Items.Add(plan.Read(reader));
+                    return;
+                }
+                // Only multi-row results need shared column names.
+                if (Items.Count == 1) names = ((ScriptMap)Items[0]).ShareColumnNames();
+                if (names != null)
                 {
                     var values = new object[count];
                     for (int i = 0; i < count; i++) values[i] = KScript.Data.Rows.Plain(reader.GetValue(i));
-                    rows.Add(ScriptMap.WithSharedNames(names, values));
+                    Items.Add(ScriptMap.WithSharedNames(names, values));
                 }
                 else
                 {
-                    // For duplicate column labels the last value wins, as in ReadAll.
+                    // The first row and any rows with duplicate labels. The last value wins.
                     var row = new ScriptMap(count);
-                    for (int i = 0; i < count; i++) row[names[i]] = KScript.Data.Rows.Plain(reader.GetValue(i));
-                    rows.Add(row);
+                    for (int i = 0; i < count; i++) row[reader.GetName(i)] = KScript.Data.Rows.Plain(reader.GetValue(i));
+                    Items.Add(row);
                 }
             }
-            return rows;
         }
 
         /// <summary>The tables in the database.</summary>
@@ -902,8 +1025,8 @@ namespace KScript.Data
             DatabaseSettings configured = DatabaseSettings.Resolve(host, folder, null);
             DatabaseSettings mine = configured.ForTestWorker(worker);
             if (mine == null) return null;
-            string key = mine.Dialect.Name + "|" + mine.ConnectionString;
-            Database db = Open.GetOrAdd(key, _ => new Database(mine));
+            string key = mine.PoolKey.Text;
+            Database db = Open.GetOrAdd(mine.PoolKey, static (_, config) => new Database(config), mine);
             lock (WorkerDatabasesMade)
             {
                 if (WorkerDatabasesMade.Contains(key)) return db;

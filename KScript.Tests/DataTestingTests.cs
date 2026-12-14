@@ -271,6 +271,26 @@ public sealed class DataTestingTests : DataFixture
     }
 
     [Fact]
+    public void QueryLogDistinguishesNoBindingsFromASingleNullAndSnapshotsBlobs()
+    {
+        var host = KScriptHost.ForText(new StringWriter());
+        var interpreter = new Interpreter(host);
+        var db = Database.For(host, Project, null);
+        byte[] bytes = { 1, 2, 3 };
+        object[] pair = { 42L, bytes };
+        QueryLog.Note(interpreter, db, new SqlStatement("empty", Array.Empty<object>()));
+        QueryLog.Note(interpreter, db, new SqlStatement("one", new object[] { null }));
+        QueryLog.Note(interpreter, db, new SqlStatement("two", pair));
+        bytes[0] = 0;
+        pair[0] = 77L;
+        var log = QueryLog.Of(interpreter);
+        List<object> Bindings(int at) => (List<object>)((ScriptMap)log[at])["bindings"];
+        Assert.Empty(Bindings(0));
+        Assert.Null(Assert.Single(Bindings(1)));
+        Assert.Equal(new object[] { 42d, "AQID" }, Bindings(2));
+    }
+
+    [Fact]
     public void QueryBindingsAreSnapshotsEvenWhenTheCallerEditsTheResult()
     {
         string output = Run("""

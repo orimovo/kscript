@@ -82,6 +82,11 @@ namespace KScript.Data
         /// </summary>
         private static object Stored(object value) => value is RefinedValue refined ? refined.Checked : value;
 
+        // Keep the provider's Int64 type for whole numbers. Script number boxes
+        // hold doubles, so they cannot be passed through for these bindings.
+        private static readonly object[] SmallIntegers = Enumerable.Range(0, 256)
+            .Select(i => (object)(long)i).ToArray();
+
         /// <summary>A value as a parameter, for a column (or, with no column, as the value itself suggests).</summary>
         public static object ToDb(object value, Column column, Dialect dialect)
         {
@@ -96,9 +101,9 @@ namespace KScript.Data
                     return dialect.Bool(b);
                 // A number that isn't whole stays as it is, so a column of whole numbers compares with 2.5, not with 2.
                 case double d when d == Math.Floor(d) && (column?.Kind == ColumnKind.Integer || (column == null && Math.Abs(d) < 9e15)):
-                    return (long)d;
-                case double d:
-                    return d;
+                    return d >= 0 && d < SmallIntegers.Length ? SmallIntegers[(int)d] : (long)d;
+                case double:
+                    return value;
                 case string s when column?.Kind == ColumnKind.Integer && long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out long n):
                     return n;
                 case DateTime dt:

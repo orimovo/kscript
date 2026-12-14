@@ -8,11 +8,39 @@ namespace KScript.Data
     internal sealed class SqlTemplate
     {
         private readonly Dialect dialect;
+        private SqlRowPlan resultPlan;
+
+        internal SqlRowPlan ResultPlan(System.Data.Common.DbDataReader reader)
+        {
+            var plan = Volatile.Read(ref resultPlan);
+            if (plan != null && plan.Matches(reader)) return plan;
+            plan = new SqlRowPlan(reader);
+            Volatile.Write(ref resultPlan, plan);
+            return plan;
+        }
+
+        private readonly SqlStatement literal;
         private readonly string scalarSql;
+        private readonly string positionalSql;
         private readonly List<Parameter> parameters = new();
         private readonly string tail;
 
-        private sealed record Parameter(string Prefix, DecodedText Text, ParseResult Parse, OldSpelling Old);
+        private sealed record Parameter(string Prefix, DecodedText Text, ParseResult Parse, OldSpelling Old)
+        {
+            // The hint is only a candidate. Scope checks its name even when a different
+            // request or another thread last bound this template.
+            private int slot;
+            internal object Read(CallContext call)
+            {
+                if (Parse.Root is VariableNode variable && call.Scope.TryGetOwnPlain(variable.Name, ref slot, out object value)
+                    && value is not IDeclaredType)
+                {
+                    call.Interpreter.Step();
+                    return value;
+                }
+                return call.Interpreter.Evaluate(Parse.Root, call.Scope, new EvalContext(call.Module, Text));
+            }
+        }
 
         internal SqlTemplate(string sql, Dialect dialect)
         {
@@ -67,12 +95,37 @@ namespace KScript.Data
             }
             tail = text.ToString();
             scalarSql = scalar.Append(tail).ToString();
+            if (parameters.Count == 0) literal = new SqlStatement(scalarSql, Array.Empty<object>()) { Template = this };
+            else if (dialect is PostgresDialect) positionalSql = PositionalSql();
+        }
+
+        // Npgsql can send native positional placeholders without parsing and
+        // rewriting the SQL at every execution. Keep named text for query logs.
+        // Restrict this to unambiguous, single-statement scalar templates. Quoted
+        // text, comments, native placeholders and list expansion use the normal path.
+        private string PositionalSql()
+        {
+            static bool Simple(string part) =>
+                !part.AsSpan().ContainsAny("'\";$@:\\") && !part.Contains("--") && !part.Contains("/*");
+            if (!Simple(tail)) return null;
+            var sql = new System.Text.StringBuilder(scalarSql.Length);
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                string before = parameters[i].Prefix;
+                string after = i + 1 < parameters.Count ? parameters[i + 1].Prefix : tail;
+                if (!Simple(before) || before.Length == 0 || !" =(<>,\t\r\n".Contains(before[^1])
+                    || (after.Length != 0 && !" ),\t\r\n".Contains(after[0]))) return null;
+                sql.Append(before).Append('$').Append((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return sql.Append(tail).ToString();
         }
 
         internal SqlStatement Bind(CallContext call)
         {
             // A list changes the number and positions of placeholders. Rebuild only for that call.
-            object[] values = parameters.Count == 0 ? Array.Empty<object>() : new object[parameters.Count];
+            if (literal != null) return literal;
+            object first = null, second = null;
+            var values = parameters.Count > 2 ? new object[parameters.Count] : null;
             SqlWriter expanded = null;
             for (int i = 0; i < parameters.Count; i++)
             {
@@ -85,13 +138,13 @@ namespace KScript.Data
                 if (call.Module.IsCode && p.Old != null)
                     throw Interpreter.Located(new KScriptException(p.Old.Message, ErrorTypes.Syntax), call.Module, p.Text.ToSource(p.Old.Span.Start));
 
-                object value = call.Interpreter.Evaluate(p.Parse.Root, call.Scope, new EvalContext(call.Module, p.Text));
+                object value = p.Read(call);
                 if (Values.Unwrap(value) is List<object> list)
                 {
                     if (expanded == null)
                     {
                         expanded = new SqlWriter(dialect);
-                        for (int n = 0; n < i; n++) expanded.Append(parameters[n].Prefix).Value(values[n]);
+                        for (int n = 0; n < i; n++) expanded.Append(parameters[n].Prefix).Value(values == null ? first : values[n]);
                     }
                     expanded.Append(p.Prefix).Append("(");
                     for (int k = 0; k < list.Count; k++)
@@ -104,11 +157,16 @@ namespace KScript.Data
                 }
                 else
                 {
-                    values[i] = Rows.ToDb(value, null, dialect);
-                    expanded?.Append(p.Prefix).Value(values[i]);
+                    object scalar = Rows.ToDb(value, null, dialect);
+                    if (expanded != null) expanded.Append(p.Prefix).Value(scalar);
+                    else if (values != null) values[i] = scalar;
+                    else if (i == 0) first = scalar;
+                    else second = scalar;
                 }
             }
-            return expanded == null ? new SqlStatement(scalarSql, values) : expanded.Append(tail).Build();
+            if (expanded != null) return expanded.Append(tail).Build();
+            if (values != null) return new SqlStatement(scalarSql, values, positionalSql) { Template = this };
+            return new SqlStatement(scalarSql, positionalSql, parameters.Count, first, second) { Template = this };
         }
     }
 }
