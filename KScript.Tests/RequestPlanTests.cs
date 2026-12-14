@@ -16,6 +16,97 @@ public sealed class RequestPlanTests : DataFixture
     }
 
     [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 3)]
+    public async Task ExpressionBodySuspendsAndStillHonoursStepLimitAndShadowing(bool field, int steps)
+    {
+        var (it, module, fn) = Load("fn handler(key: string) => @sql($key)" + (field ? ".answer" : ""));
+        object Result(string text) => field ? new ScriptMap { ["answer"] = text } : text;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        module.OwnTables();
+        var original = module.Commands["sql"];
+        int calls = 0;
+        module.Commands["sql"] = new CommandDefinition(original.Info, original.Handler, original.Package)
+        {
+            AsyncHandler = async call =>
+            {
+                calls++;
+                await gate.Task;
+                Assert.Equal(1, it.CurrentDepth);
+                return Result(call.Str(0));
+            }
+        };
+        Assert.True(fn.CanCallPlain(["first"]));
+        Assert.NotNull(fn.AsyncPlan(it, ["first"]));
+        it.Options.MaxSteps = steps;
+        it.BeginRequest(default);
+        var pending = it.CallPlainAsync(fn, ["first"]);
+        try
+        {
+            Assert.False(pending.IsCompleted);
+            Assert.Equal(0, it.CurrentDepth);
+        }
+        finally { gate.SetResult(); }
+        Assert.Equal("first", await pending);
+        Assert.Equal(0, it.CurrentDepth);
+
+        it.Options.MaxSteps = steps - 1;
+        it.BeginRequest(default);
+        var stopped = await Assert.ThrowsAsync<KScriptException>(() => it.CallPlainAsync(fn, ["blocked"]).AsTask());
+        Assert.Equal(ErrorTypes.Limit, stopped.Type);
+        it.Options.MaxSteps = steps;
+        it.BeginRequest(default);
+        module.Globals.DeclareFunction("sql", new NativeFunction("sql", call => Result("local " + call.Str(0))));
+        Assert.Equal("local second", await it.CallPlainAsync(fn, ["second"]));
+        Assert.Equal(1, calls);
+        it.Options.Compile = Compilation.Off;
+        Assert.Null(fn.AsyncPlan(it, ["third"]));
+    }
+
+    [Fact]
+    public async Task ExpressionBodyKeepsFailureOriginAndRecoversAfterCancellation()
+    {
+        const string source = "fn handler(key) => @sql($key).answer";
+        var (it, module, fn) = Load(source);
+        module.OwnTables();
+        var original = module.Commands["sql"];
+        module.Commands["sql"] = new CommandDefinition(original.Info, original.Handler, original.Package)
+        {
+            AsyncHandler = async call =>
+            {
+                if (call.Str(0) == "cancel") await Task.Delay(Timeout.Infinite, it.Options.Cancellation);
+                await Task.Yield();
+                if (call.Str(0) == "error") throw new FormatException("bad value");
+                return new ScriptMap { ["answer"] = call.Str(0) };
+            }
+        };
+        Assert.True(fn.CanCallPlain(["cancel"]));
+        using var stop = new CancellationTokenSource();
+        it.BeginRequest(stop.Token);
+        var pending = it.CallPlainAsync(fn, ["cancel"]);
+        Assert.False(pending.IsCompleted);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.AsTask());
+        Assert.Equal(0, it.CurrentDepth);
+        it.BeginRequest(default);
+        var error = await Assert.ThrowsAsync<KScriptException>(() => it.CallPlainAsync(fn, ["error"]).AsTask());
+        Interpreter.WithLocation(error, module);
+        Assert.Equal(ErrorTypes.Format, error.Type);
+        Assert.Equal(2, error.Line);
+        Assert.Equal(source.IndexOf('@') + 1, error.Column);
+        Assert.Equal("ok", await it.CallPlainAsync(fn, ["ok"]));
+    }
+
+    [Fact]
+    public async Task CompoundExpressionBodyUsesOrdinaryEvaluation()
+    {
+        var (it, _, fn) = Load("fn handler() => @sql('select 6 as n')[0].n + 1");
+        Assert.True(fn.CanCallPlain([]));
+        Assert.Null(fn.AsyncPlan(it, []));
+        Assert.Equal(7d, await it.CallPlainAsync(fn, []));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("$copy = $id")]
     public async Task ForwardedMapClosuresKeepEachCheckedArgument(string extraLocal)
