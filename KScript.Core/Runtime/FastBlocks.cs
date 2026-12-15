@@ -1868,6 +1868,23 @@ namespace KScript.Runtime
         {
             string name = node.Name;
             Scope scope = env.Scope;
+            if (mayDeclare && own >= 0 && node.Operator == "=")
+            {
+                // One walk of the scopes both finds the variable and sets it: a loop at the top of a script sets its
+                // script's variables on every turn.
+                object outside = v is SplitFields or ScopeVariables.OwnedList ? ScopeVariables.Read(v) : v;
+                switch (scope.AssignPlain(name, outside))
+                {
+                    case Scope.PlainAssign.Missing:
+                        env.Slots[own].O = v;
+                        return;
+                    case Scope.PlainAssign.Assigned:
+                        return;
+                    default:
+                        it.AssignValue(node, outside, Materialize(env, lex), ctx, false);
+                        return;
+                }
+            }
             if (mayDeclare && own >= 0 && !scope.Has(name))
             {
                 env.Slots[own].O = v;

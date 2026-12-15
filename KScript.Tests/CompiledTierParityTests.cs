@@ -4,8 +4,8 @@ namespace KScript.Tests;
 
 /// <summary>
 /// What the compiled tiers run without the interpreter (typed <c>while</c> loops, if/elif/else chains in typed
-/// loops, <c>$f(...)</c> and <c>Type(...)</c> calls, records made from data that fits, searches over picks) gives
-/// what the interpreter gives.
+/// loops, <c>$f(...)</c> and <c>Type(...)</c> calls, records made from data that fits, searches over picks, sorts of
+/// numbers, a loop's assignments to its script's variables) gives what the interpreter gives.
 /// </summary>
 public class CompiledTierParityTests
 {
@@ -349,5 +349,147 @@ public class CompiledTierParityTests
             $make = fn(n) => Pair({ low: $n, high: $n })
             echo $make(4).low
             """, "32\nhi k!\n4\n");
+    }
+
+    [Theory]
+    [InlineData("[3, 1, 2, 1, 0, 2.5, -7]->sort()->join(' ')", "-7 0 1 1 2 2.5 3")]
+    [InlineData("[3, 1, 2, 1, 0, 2.5, -7]->sort(order: desc)->join(' ')", "3 2.5 2 1 1 0 -7")]
+    [InlineData("[3, 'b', 1, 'a']->sort()->join(' ')", "1 3 a b")]
+    [InlineData("[9007199254740993, 2, 9007199254740992]->sort()->join(' ')", "2 9007199254740992 9007199254740993")]
+    [InlineData("[]->sort()->count()", "0")]
+    [InlineData("[5]->sort()->join(' ')", "5")]
+    [InlineData("(0..10)->lazy()->map(fn(n) => (7 * $n) % 5)->sort()->to_list()->join(' ')", "0 0 1 1 2 2 3 3 4 4")]
+    public void NumbersSortAsTheGeneralSortOrdersThem(string expression, string expected)
+    {
+        SameInEveryTier("echo " + expression, expected + "\n");
+    }
+
+    [Theory]
+    // Items with equal keys keep the order they came in, smallest first or largest first.
+    [InlineData("->sort(by: .k)", "bdace")]
+    [InlineData("->sort(by: .k, order: desc)", "eacbd")]
+    [InlineData("->sort(by: fn(r) => 0 - $r.k)", "eacbd")]
+    [InlineData("->sort(by: fn(r: map) => $r.k)", "bdace")]
+    [InlineData("->sort(by: fn(r) => $r.n)", "abcde")]
+    [InlineData("->sort(by: fn(r) => [$r.k, $r.n])", "bdace")]
+    [InlineData("->sort(fn(a, b) => $b.k - $a.k)", "eacbd")]
+    public void ASortByANumberKeyKeepsEqualKeysInOrder(string sort, string expected)
+    {
+        SameInEveryTier($$"""
+            $rows = [{ n: 'a', k: 2 }, { n: 'b', k: 1 }, { n: 'c', k: 2 }, { n: 'd', k: 1 }, { n: 'e', k: 3 }]
+            echo $rows{{sort}}->map(.n)->join('')
+            """, expected + "\n");
+    }
+
+    [Fact]
+    public void ASortThatCannotOrderItsItemsStillSaysSo()
+    {
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run("echo [1, null, 2]->sort()->join(' ')", compile));
+            Assert.Equal(ErrorTypes.Type, ex.Type);
+        }
+    }
+
+    [Fact]
+    public void ALoopSetsItsScriptsVariablesAndKeepsItsOwn()
+    {
+        SameInEveryTier("""
+            $t = 0
+            $n: int = 0
+            $words = ['a']
+            fn bump() {
+              for i in 0..3 {
+                $local = $i * 2
+                $seen = $local
+              }
+              return $seen ?? 'gone'
+            }
+            for i in 0..4 {
+              $t = $t + $i
+              $n = $i
+              $fresh = $i
+              $words = $words + ['b']
+            }
+            echo "{ $t } { $n } { $words->count() }"
+            echo @bump()
+            $f = fn(x) => $x + $t
+            for i in 0..3 {
+              $t = $f($i)
+            }
+            echo $t
+            """, "6 3 5\ngone\n9\n");
+    }
+
+    [Theory]
+    [InlineData("$n: int = 0\nfor i in 0..3 {\n  $n = 'text'\n}\necho $n", "Type")]
+    [InlineData("for i in 0..3 {\n  $fresh = $i\n}\necho $fresh", "Name")]
+    public void ALoopThatCannotSetAVariableFailsTheSameWayInEveryTier(string script, string type)
+    {
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run(script, compile));
+            Assert.Equal(type, ex.Type.ToString());
+        }
+    }
+
+    [Fact]
+    public void AddingToAVariableIsASumOrTextByWhatItHolds()
+    {
+        // $m starts as a number and becomes text part of the way through: the same statement then adds text.
+        SameInEveryTier("""
+            fn run() {
+              $t = 0
+              $s = 'a'
+              $m = 0
+              for i in 0..6 {
+                $t += $i
+                $s += $i
+                $m += $i
+                if $i == 3 { $m = 'now text ' }
+              }
+              return "{ $t } { $s } { $m }"
+            }
+            echo @run()
+            $t = 0
+            $s = 'a'
+            $i = 0
+            while $i < 5 {
+              $t += $i
+              $s += $i
+              $i += 1
+            }
+            echo "{ $t } { $s }"
+            $big = 9007199254740000
+            for i in 0..4 {
+              $big += $big
+            }
+            echo $big
+            """, "15 a012345 now text 45\n10 a01234\n144115188075840000\n");
+    }
+
+    [Theory]
+    [InlineData("[1, 2, 3]->reduce(fn(total, n) => $total + $n, 10)", "16")]
+    [InlineData("[1, 2, 3]->reduce(fn(total, n) => $total + $n)", "6")]
+    [InlineData("[]->reduce(fn(total, n) => $total + $n) ?? 'none'", "none")]
+    [InlineData("[5]->reduce(fn(total, n) => $total + $n)", "5")]
+    [InlineData("['a', 'b']->reduce(fn(total, n) => \"{ $total }{ $n }\", '>')", ">ab")]
+    [InlineData("[[1], [2]]->reduce(fn(total, n) => $total + $n, [])->count()", "2")]
+    [InlineData("[1, 2, 3]->reduce(fn(total: int, n: int) => $total + $n, 0)", "6")]
+    public void ReduceGivesItsFunctionTheTotalAndTheItem(string expression, string expected)
+    {
+        SameInEveryTier("echo " + expression, expected + "\n");
+    }
+
+    [Theory]
+    [InlineData("echo [1, 2, 3]->reduce(fn(total) => $total * 2, 1)", "Type")]
+    [InlineData("echo [1, 2]->reduce(fn(total, n) => $total->nothing(), 0)", "Name")]
+    public void AReduceThatCannotRunFailsTheSameWayInEveryTier(string script, string type)
+    {
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run(script, compile));
+            Assert.Equal(type, ex.Type.ToString());
+        }
     }
 }
