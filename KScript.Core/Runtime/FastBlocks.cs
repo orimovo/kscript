@@ -118,6 +118,31 @@ namespace KScript.Runtime
             // fn(n) => { id: $n, name: "Item {$n}" }: a map made straight from the item (see ItemMap).
             internal ItemMap Map;
             private int misses;
+            // fn(a, b) => $a + $b == 10 given the items of one pick from ->combinations() or ->permutations(): the
+            // comparison worked out on typed nodes, when it reads only its parameters, constants and operators.
+            internal TestNode PickTest;
+            private int pickMisses;
+
+            /// <summary>
+            /// The body's answer for one pick of numbers, with no frame and nothing made: false (having done nothing
+            /// that shows) when the typed nodes can't answer, and the usual call then gives the answer or the error.
+            /// </summary>
+            public bool TryTestPick(ReadOnlySpan<double> values, out bool matched)
+            {
+                matched = false;
+                if (PickTest == null || pickMisses > NumberMissesAllowed) return false;
+                var env = new NumberEnv { Args = values };
+                try
+                {
+                    matched = PickTest.Eval(ref env);
+                    return true;
+                }
+                catch (NumberBail)
+                {
+                    pickMisses++;
+                    return false;
+                }
+            }
 
             /// <summary>
             /// Whether a call's frame can be used again by the next call: 1 when nothing in the body can keep hold of
@@ -208,6 +233,9 @@ namespace KScript.Runtime
             return made;
         }
 
+        /// <summary>A function's <c>=&gt; value</c>, compiled to run in the scope a call makes (see Interpreter.CompiledValue).</summary>
+        internal LambdaBody Value(ExprNode node, EvalContext ctx) => new LambdaBody(ctx.Origin, Compile(node, ctx, null));
+
         /// <summary>
         /// <c>fn(a, b) =&gt; value</c> compiled with its parameters in slots of a region of its own, when the body
         /// is an expression that sets nothing and makes no lambda; null when it isn't, or the region can't hold it.
@@ -255,6 +283,19 @@ namespace KScript.Runtime
                 made.ParameterOnly = (made.Number != null || made.Test != null)
                     && !node.Body.DescendantsAndSelf().Any(n => n is CommandCallNode);
                 made.Map = ItemMap.For(node.Body, names[0]);
+            }
+            else if (node.Body is BinaryNode { Operator: "<" or "<=" or ">" or ">=" or "==" or "!=" }
+                && !node.Body.DescendantsAndSelf().Any(n => n is CommandCallNode))
+            {
+                // A comparison of the picked items (see LambdaBody.PickTest): anything else gives what the usual way gives.
+                try
+                {
+                    made.PickTest = TypedTest(node.Body, ctx, root, names.Length);
+                }
+                catch (Exception)
+                {
+                    made.PickTest = null;
+                }
             }
             return made;
         }
@@ -2056,7 +2097,7 @@ namespace KScript.Runtime
             if (test == null) return null;
             Func<Env, ControlSignal> body = Body(e, lex);
             Interpreter interpreter = it;
-            return (env, _) =>
+            Statement firstTier = (env, _) =>
             {
                 while (true)
                 {
@@ -2079,6 +2120,20 @@ namespace KScript.Runtime
                 }
                 return null;
             };
+            // The loop typed, where its test and its region allow (see FastBlocks.TypedLoops).
+            TypedWhileStep typed = null;
+            if (lex != null && !firstTierOnly)
+            {
+                try
+                {
+                    typed = TypedWhile(e, lex, firstTier);
+                }
+                catch (Exception)
+                {
+                    typed = null;
+                }
+            }
+            return typed == null ? firstTier : (env, chain) => typed.RunStatement(env, firstTier, chain);
         }
 
         private Statement For(MarkupElement e, ElementDefinition def, Lex lex)
@@ -2707,7 +2762,7 @@ namespace KScript.Runtime
                     return CompileListLiteral(list, ctx, lex);
                 case MapNode map:
                     return CompileMapLiteral(map, ctx, lex);
-                case LambdaNode { DotName: not null } dot when DotField(dot) is (string field, ExprNode at):
+                case LambdaNode { DotName: not null } dot when DotField(dot) is (string field, var at):
                     return CompileDotField(dot, field, at, ctx, lex);
                 case MemberNode member:
                     return CompileMember(member, ctx, lex);
@@ -2717,6 +2772,10 @@ namespace KScript.Runtime
                     return CompileMethodCall(method, ctx, lex, pickConsumer);
                 case CommandCallNode { ArgumentList: not null } command:
                     return CompileCommandCall(command, ctx, lex, iterate);
+                case CallNode { Callee: VariableNode } call:
+                    return CompileValueCall(call, ctx, lex);
+                case CallNode { Callee: IdentifierNode } named:
+                    return CompileNamedCall(named, ctx, lex);
                 case UnaryNode unary:
                     return CompileUnary(unary, ctx, lex);
                 case BinaryNode binary:
@@ -2825,6 +2884,23 @@ namespace KScript.Runtime
             // with every slot copied into it, which made each read cost as much as a dozen statements.
             Expr loop = Lookup(DotMembers.LoopItemVariable, lex), self = Lookup("this", lex);
             Expr key = at == null ? null : Compile(at, ctx, lex);
+            if (key == null)
+            {
+                // .name alone: a plain map's value, or the field a record holds when reading it needs no more than
+                // that (the record's own method reads it, or it isn't private).
+                return env =>
+                {
+                    object me = self(env);
+                    object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, me, field);
+                    if (owner is Record record)
+                    {
+                        if ((ReferenceEquals(owner, me) || record.Type.PrivateOwner(field, false) == null) && record.TryGetValue(field, out object held))
+                            return held;
+                    }
+                    else if (Ownership.IsPlainMap(owner) && ((ScriptMap)owner).TryGetValue(field, out object value)) return value;
+                    return interpreter.Evaluate(dot, lex == null ? env.Scope : Materialize(env, lex), ctx);
+                };
+            }
             return env =>
             {
                 object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, self(env), field);
@@ -3167,6 +3243,86 @@ namespace KScript.Runtime
                 if (v is BareWord or BareList or LatePositional or DotMember || !kind.Holds(v)) break;
             }
             return done;
+        }
+
+        /// <summary>
+        /// <c>$f(1, 2)</c>: a call of the function a variable holds, with values in their places. The arguments are
+        /// worked out first and the variable read after them, as the interpreter does; a lambda is then called with
+        /// no context made (see Interpreter.TryCallLambdaPlain), and anything else, or a call that isn't plain, is
+        /// called the way the interpreter calls it. Null for arguments that need the interpreter (names, bare words).
+        /// </summary>
+        private Expr CompileValueCall(CallNode call, EvalContext ctx, Lex lex)
+        {
+            Expr[] args = PlainArguments(call.Arguments, null, ctx, lex);
+            if (args == null) return null;
+            Expr callee = Compile(call.Callee, ctx, lex);
+            Interpreter interpreter = it;
+            int count = args.Length;
+            string name = null;
+            return env =>
+            {
+                object first = null, second = null;
+                object[] a = null;
+                if (count > 2)
+                {
+                    a = new object[count];
+                    for (int i = 0; i < count; i++) a[i] = args[i](env);
+                }
+                else
+                {
+                    if (count > 0) first = args[0](env);
+                    if (count > 1) second = args[1](env);
+                }
+                object target = callee(env);
+                try
+                {
+                    if (count > 0 && Values.Unwrap(target) is Lambda lambda && count <= lambda.Parameters.Count
+                        && (a == null ? interpreter.TryCallLambdaPlain(lambda, first, second, count, out object result)
+                            : interpreter.TryCallLambdaPlain(lambda, a, out result)))
+                        return result;
+                    var given = new List<object>(count);
+                    if (a != null) given.AddRange(a);
+                    else
+                    {
+                        if (count > 0) given.Add(first);
+                        if (count > 1) given.Add(second);
+                    }
+                    name ??= Interpreter.SourceOf(call.Callee, ctx);
+                    return interpreter.CallResolved(target, name, given, null, CallerScope(env, lex), ctx, call.Callee);
+                }
+                catch (Exception ex) when (NeedsPlace(ex, call, ctx))
+                {
+                    throw Place(ex, call, ctx);
+                }
+            };
+        }
+
+        /// <summary>
+        /// <c>Point($data)</c>, <c>slugify($title)</c>: a call of what a bare name finds (a type, a function, a
+        /// command), with values in their places. The arguments are worked out here and the name is found when the
+        /// call is made, as the interpreter finds it. Null for arguments that need the interpreter, and for a name
+        /// one of the region's variables may hold, which only its scope can find.
+        /// </summary>
+        private Expr CompileNamedCall(CallNode call, EvalContext ctx, Lex lex)
+        {
+            var id = (IdentifierNode)call.Callee;
+            if (lex != null && lex.Region.Names.Contains(id.Name)) return null;
+            Expr[] args = PlainArguments(call.Arguments, id.Name, ctx, lex);
+            if (args == null) return null;
+            Interpreter interpreter = it;
+            return env =>
+            {
+                var given = new List<object>(args.Length);
+                for (int i = 0; i < args.Length; i++) given.Add(args[i](env));
+                try
+                {
+                    return interpreter.CallIdentifier(call, id, given, CallerScope(env, lex), ctx);
+                }
+                catch (Exception ex) when (NeedsPlace(ex, call, ctx))
+                {
+                    throw Place(ex, call, ctx);
+                }
+            };
         }
 
         private static object RunDirectCall(Interpreter interpreter, UserFunction.DirectCall way, Cell[] frame, int count)

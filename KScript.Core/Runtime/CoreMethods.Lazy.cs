@@ -111,7 +111,7 @@ namespace KScript.Runtime
             if (size < 0) throw c.Error($"{c.Display} needs a size of 0 or more, not {size}.", ErrorTypes.Argument);
             // Only a direct list has a known length without running any earlier callbacks.
             int? length = (source.Items as List<object>)?.Count;
-            return source.Then(LazyArrangements(source.Items, size, permutations, c), size ?? length ?? -1, picks: true,
+            return source.Then(new PickSequence(source.Items, size, permutations, c), size ?? length ?? -1, picks: true,
                 countPicks: length is int n ? () => CountArrangements(n, size ?? n, permutations, c) : null);
         }
 
@@ -120,10 +120,13 @@ namespace KScript.Runtime
             foreach (object item in SortItems(source.Collect(), c)) yield return item;
         }
 
-        private static IEnumerable<object> Transform(IEnumerable<object> items, CallContext c, bool filter)
+        private static IEnumerable<object> Transform(IEnumerable<object> items, CallContext c, bool filter) =>
+            filter && items is PickSequence picks ? picks.Matching(c) : TransformEach(items, c, filter, null, null);
+
+        private static IEnumerable<object> TransformEach(IEnumerable<object> items, CallContext c, bool filter, ICallable fn, Lambda.PlainRun run)
         {
-            ICallable fn = c.Fn(0);
-            Lambda.PlainRun run = (fn as Lambda)?.StartPlainRun(c.Interpreter);
+            fn ??= c.Fn(0);
+            run ??= (fn as Lambda)?.StartPlainRun(c.Interpreter);
             int index = 0;
             foreach (object item in items)
             {

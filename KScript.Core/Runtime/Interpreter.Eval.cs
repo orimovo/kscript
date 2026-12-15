@@ -687,6 +687,35 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// <c>$record.name</c> for a record already in hand (see DotMembers.OnRecord): what <see cref="Evaluate"/> of
+        /// the member gives, counting the steps of the member and of the variable it would have read the record from,
+        /// and placing errors as it places them.
+        /// </summary>
+        internal object ReadRecordMember(MemberNode member, Record record, Scope scope, EvalContext ctx)
+        {
+            try
+            {
+                Step(2);
+                return ReadMember(member, record, scope, ctx);
+            }
+            // Never true: notes the call in the error's call chain when the error is coming out of a function this called.
+            catch (Exception ex) when (CallChain.Passing(ex, member, ctx)) { throw; }
+            catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
+            {
+                ex.Offset = ctx.ToSource(PointAt(member, ex, ctx.Origin?.Value));
+                ex.OffsetModule = ctx.Module;
+                throw;
+            }
+            catch (Exception ex) when (ex is not ControlSignal && ex is not KScriptException && Wrap(ex) is KScriptException found)
+            {
+                KScriptException wrapped = InternalErrors.Naming(found, member);
+                wrapped.Offset = ctx.ToSource(PointAt(member, null, ctx.Origin?.Value));
+                wrapped.OffsetModule = ctx.Module;
+                throw wrapped;
+            }
+        }
+
         private object EvaluateCore(ExprNode node, Scope scope, EvalContext ctx, string pickConsumer, bool memberReceiver)
         {
             if (MoneyLiterals.TryRead(node, out string moneyName, out string money) && CanBeLiteral(moneyName, scope, ctx.Module))
@@ -2113,7 +2142,27 @@ namespace KScript.Runtime
             switch (call.Callee)
             {
                 case IdentifierNode id:
-                {
+                    return CallIdentifier(call, id, pipedValue, args, named, scope, ctx);
+
+                case MemberNode member when member.Target is IdentifierNode alias && ctx.Module != null && ctx.Module.Aliases.ContainsKey(alias.Name):
+                    return CallCommand(alias.Name + "." + member.Name, args, named, scope, ctx, call.Callee, new CallSite(call, call.Arguments, ctx));
+            }
+
+            object callee = Evaluate(call.Callee, scope, ctx);
+            return CallResolved(callee, SourceOf(call.Callee, ctx), args, named, scope, ctx, call.Callee);
+        }
+
+        /// <summary>For compiled code: <see cref="CallIdentifier"/> for a call that isn't piped into.</summary>
+        internal object CallIdentifier(CallNode call, IdentifierNode id, List<object> args, Scope scope, EvalContext ctx) =>
+            CallIdentifier(call, id, NotPiped, args, null, scope, ctx);
+
+        /// <summary>
+        /// <c>name(...)</c> with its arguments worked out: the function, command or type the name finds in
+        /// <paramref name="scope"/>, called with them.
+        /// </summary>
+        private object CallIdentifier(CallNode call, IdentifierNode id, object pipedValue, List<object> args, ScriptMap named, Scope scope, EvalContext ctx)
+        {
+            bool piped = pipedValue != NotPiped;
                     // filter(...) after a pipe is a method of the value; slugify() is a function or command.
                     if (scope.TryGetFunction(id.Name, out object found, includeMethods: false)) return Call((ICallable)Values.Unwrap(found), args, named, scope, ctx.Module);
                     if (scope.TryGet(id.Name, out object stored) && Values.Unwrap(stored) is ICallable fn) return Call(fn, args, named, scope, ctx.Module);
@@ -2138,14 +2187,6 @@ namespace KScript.Runtime
                     if (!piped && id.Name == SemanticTypes.Uuid)
                         throw Fail(call, ctx, "Use 'value as uuid' to validate text as a UUID. Use @uuid() to generate a UUID.", ErrorTypes.Argument);
                     return CallByName(id, call, pipedValue, piped, args, named, scope, ctx);
-                }
-
-                case MemberNode member when member.Target is IdentifierNode alias && ctx.Module != null && ctx.Module.Aliases.ContainsKey(alias.Name):
-                    return CallCommand(alias.Name + "." + member.Name, args, named, scope, ctx, call.Callee, new CallSite(call, call.Arguments, ctx));
-            }
-
-            object callee = Evaluate(call.Callee, scope, ctx);
-            return CallResolved(callee, SourceOf(call.Callee, ctx), args, named, scope, ctx, call.Callee);
         }
 
         private object CallByName(IdentifierNode id, CallNode call, object pipedValue, bool piped, List<object> args, ScriptMap named,
@@ -2212,6 +2253,10 @@ namespace KScript.Runtime
 
         private object Construct(object type, List<object> args, ScriptMap named, Scope scope, EvalContext ctx)
         {
+            // Point({ x: 1, y: 2 }): data that fits already needs none of the checks (see ShapeMapper.PlainData).
+            if (type is RecordType fitted && args.Count == 1 && (named == null || named.Count == 0)
+                && ShapeMapper.PlainData(args[0], fitted) is Record made)
+                return made;
             named ??= new ScriptMap();
             switch (type)
             {
