@@ -755,6 +755,8 @@ public class CompiledTierParityTests
     [InlineData("type P {\n  x: int\n  fn sum(by: int): int => .x + $by\n}\n$p = P({ x: 2 })\n$t = 0\nfor i in 0..300 {\n  $t += $p->sum($i)\n}\necho $t")]
     [InlineData("$base = 2\n$add = fn(x) => $x + $base\n$t = 0\nfor i in 0..300 {\n  $t = $add($t)\n}\necho $t")]
     [InlineData("$base = 2\n$add = fn(x) => $x + $base\n$t = 0\n$i = 0\nwhile $i < 300 {\n  $t = $add($t) % 1003\n  if $add($i) % 2 == 0 { $t += 1 }\n  $i += 1\n}\necho $t")]
+    [InlineData("fn run() {\n  $base = 2\n  $add = fn(x) => $x + $base\n  $t = 0\n  for i in 0..300 {\n    $t = $add($t) % 1003\n  }\n  return $t\n}\necho @run()")]
+    [InlineData("fn run(f) {\n  $t = 0\n  $i = 0\n  while $i < 300 {\n    $t = $f($t) % 1003\n    if $f($i) % 2 == 0 { $t += 1 }\n    $i += 1\n  }\n  return $t\n}\n$base = 2\necho @run(fn(x) => $x + $base)")]
     public void FasterLoopsCountTheSameStepsInEveryTier(string script)
     {
         Assert.Equal(StepsNeeded(script, Compilation.Regions), StepsNeeded(script, Compilation.Full));
@@ -883,6 +885,310 @@ public class CompiledTierParityTests
         {
             var ex = Assert.Throws<KScriptException>(() => Run(script + "\n$q = 0\nfor r in 0..6 { $q = $q + $div($r) }", compile));
             Assert.Equal(ErrorTypes.Math, ex.Type);
+        }
+    }
+
+    /// <summary>
+    /// A loop in a function's body that calls a lambda a variable holds (one made there, passed in, returned by
+    /// another function or the script's own) works the call out as numbers only while nothing the loop does can
+    /// change what the lambda reads: a variable the loop sets, another call that sets one, a closure that differs
+    /// from one call of the function to the next, values that aren't numbers and lambdas that fail all give what
+    /// the interpreter gives.
+    /// </summary>
+    [Fact]
+    public void AFunctionsLoopCallingALambdaMatchesTheInterpreter()
+    {
+        SameInEveryTier("""
+            // A: param lambda reads a global the loop sets
+            $g = 1
+            fn a(f) {
+              $t = 0
+              for i in 0..6 {
+                $g = $g + 1
+                $t = $f($t)
+              }
+              return $t
+            }
+            echo @a(fn(x) => $x + $g)
+            echo $g
+            // B: another call in the loop changes what the lambda reads
+            $base = 1
+            $bump = fn(x) {
+              $base = $base + $x
+              return $x
+            }
+            fn b(add, bump) {
+              $t = 0
+              $u = 0
+              for i in 0..6 {
+                $t = $add($t)
+                $u = $bump($i)
+                $t = $add($t)
+              }
+              return $t
+            }
+            echo @b(fn(x) => $x + $base, $bump)
+            echo $base
+            // C: call inside text and list steps changes what the lambda reads
+            $base = 1
+            fn c(add, bump) {
+              $t = 0
+              $s = ''
+              $xs = []
+              for i in 0..6 {
+                $t = $add($t)
+                $s = "{ $s }{ $bump($i) }"
+                $t = $add($t)
+                $xs += [$bump(1)]
+                $t = $add($t) + $xs[0]
+              }
+              return "{ $t } { $s } { $xs->count() }"
+            }
+            echo @c(fn(x) => $x + $base, $bump)
+            // D: same call site, different lambdas and closures on each call of the function
+            fn d(k, n) {
+              $add = fn(x) => $x + $k
+              $t = 0
+              for i in 0..$n { $t = $add($t) }
+              if $k > 0 { return $t + @d($k - 1, $n) }
+              return $t
+            }
+            echo @d(4, 5)
+            // E: closure value changes between calls of the function
+            $base = 2
+            $add = fn(x) => $x + $base
+            fn e() {
+              $t = 0
+              for i in 0..4 { $t = $add($t) }
+              return $t
+            }
+            echo @e()
+            $base = 10
+            echo @e()
+            $base = 'px'
+            echo @e()
+            $base = null
+            try { echo @e() } catch err { echo $err.type }
+            $add = fn(x) => $x * 3 + 1
+            echo @e()
+            $add = 7
+            try { echo @e() } catch err { echo $err.type }
+            // F: variable set to another lambda part-way, in and out of the loop
+            fn f() {
+              $f = fn(x) => $x + 1
+              $g = fn(x) => $x * 2
+              $v = 1
+              for k in 0..6 {
+                $v = $f($v)
+                if $k == 2 { $f = $g }
+              }
+              $h = $f
+              for k in 0..3 { $v = $h($v) }
+              $h = fn(x) => $x - 1
+              for k in 0..3 { $v = $h($v) }
+              return $v
+            }
+            echo @f()
+            // G: non-number values, big numbers, wrong argument counts
+            fn g() {
+              $base = 0.5
+              $mix = fn(a, b) => $a * $b + $base
+              $m = 1
+              for r in 1..5 { $m = $mix($m, $r) }
+              echo $m
+              $join = fn(a) => $a + 1
+              $txt = '7'
+              for r in 0..3 { $txt = $join($txt) }
+              echo $txt
+              $big = 9007199254740000
+              $grow = fn(x) => $x + 500
+              for r in 0..4 { $big = $grow($big) }
+              echo $big
+              for r in 0..2 {
+                try {
+                  echo $mix(1)
+                } catch err {
+                  echo $err.type
+                }
+              }
+              $one = fn(a) => $a + 1
+              $z = 0
+              try {
+                for r in 0..3 { $z = $one($z, 2) }
+              } catch err {
+                echo "{ $err.type } { $z }"
+              }
+              echo $z
+              $str = fn(a) => 'n' + $a
+              $o = 0
+              for r in 0..3 { $o = $str($o) }
+              echo $o
+              $neg = fn(a) => 0 - $a
+              $p = 0
+              for r in 0..3 { $p = $neg($p) * 1 }
+              echo $p
+              $dz = fn(a) => $a % 0
+              try {
+                for r in 0..3 { $p = $dz($r) }
+              } catch err {
+                echo "{ $err.type } { $p }"
+              }
+            }
+            @g()
+            // H: typed and const variables
+            fn h() {
+              $typed: int = 0
+              const $fixed = 4
+              $inc = fn(x) => $x + $fixed
+              for r in 0..3 { $typed = $inc($typed) }
+              echo $typed
+              $half = fn(x) => $x / 2
+              try {
+                for r in 0..3 { $typed = $half($typed + 1) }
+              } catch err {
+                echo "{ $err.type } { $typed }"
+              }
+              $tp = fn(x: int) => $x + 1
+              $c = 0
+              for r in 0..5 { $c = $c + $tp($r) }
+              echo $c
+              try {
+                for r in 0..5 { $c = $c + $tp($r + 0.5) }
+              } catch err {
+                echo "{ $err.type } { $c }"
+              }
+            }
+            @h()
+            // I: error inside the lambda part-way
+            fn i2() {
+              $den = 2
+              $div = fn(x) => 12 / ($den - $x)
+              $q = 0
+              try {
+                for r in 0..5 { $q = $q + $div($r) }
+              } catch err {
+                echo "{ $err.type } { $q }"
+              }
+              $undef = fn(x) => $x + $nothere
+              try {
+                for r in 0..5 { $q = $q + $undef($r) }
+              } catch err {
+                echo "{ $err.type } { $q }"
+              }
+            }
+            @i2()
+            // J: lambda made in a loop that isn't typed, called in a typed one
+            fn j() {
+              $t = 0
+              for k in [1, 2, 3] {
+                $add = fn(x) => $x + $k
+                for i in 0..4 { $t = $add($t) }
+              }
+              $n = 0
+              while $n < 3 {
+                $m = $n * 10
+                $add2 = fn(x) => $x + $m
+                for i in 0..4 { $t = $add2($t) }
+                $n += 1
+              }
+              return $t
+            }
+            echo @j()
+            // K: the loop's item name is one the lambda reads
+            $i = 100
+            $see = fn(x) => $x + $i
+            fn k(see) {
+              $u = 0
+              for i in 0..4 { $u = $u + $see(1) }
+              return $u
+            }
+            echo @k($see)
+            fn k2() {
+              $u = 0
+              for i in 0..4 { $u = $u + $see(1) }
+              return $u
+            }
+            echo @k2()
+            // L: in tests, ranges and nested loops
+            fn l(f) {
+              $c = 0
+              for a in 0..$f(4) {
+                for b in $f(0)..$f($a) {
+                  if $f($b) % 2 == 0 { $c += 1 } elif $f($a) > 3 { $c += 10 } else { $c += 100 }
+                }
+              }
+              $w = 0
+              while $f($w) < 9 { $w = $f($w) }
+              return "{ $c } { $w }"
+            }
+            echo @l(fn(x) => $x + 1)
+            // M: a function, a record's method and a named function held in the variable
+            fn twice(x) => $x * 2
+            fn m() {
+              $f = twice
+              $t = 1
+              for r in 0..4 { $t = $f($t) }
+              return $t
+            }
+            try { echo @m() } catch err { echo $err.type }
+            // N: lambda that reads the variable the loop sets, made in the function
+            fn n() {
+              $t = 0
+              $peek = fn(x) => $x + $t
+              for i in 0..5 { $t = $peek($i) }
+              return $t
+            }
+            echo @n()
+            // O: nested lambda calls and a lambda calling a lambda
+            fn o() {
+              $inc = fn(x) => $x + 1
+              $dbl = fn(x) => $inc($x) * 2
+              $t = 0
+              for i in 0..5 { $t = $inc($inc($t)) + $dbl($i) }
+              return $t
+            }
+            echo @o()
+            """, "27\n7\n67\n16\n165 012345 6\n50\n8\n40\n0pxpxpxpx\nType\n40\nType\n253\n44.5\n7111\n9007199254742000\nType\nType\nArgument 0\n0\nnnn0\n0\nMath 0\n12\n15\nMath 18\nName 18\n144\n404\n404\n136 8\nName\n10\n40\n");
+    }
+
+    [Fact]
+    public void AFunctionsLoopCallingALambdaStopsAtTheSameDepthInEveryTier()
+    {
+        const string deep = """
+            fn deep(f, n) {
+              $t = 0
+              for i in 0..3 { $t = $f($t) }
+              if $n == 0 { return $t }
+              return $t + @deep($f, $n - 1)
+            }
+
+            """;
+        SameInEveryTier(deep + "echo @deep(fn(x) => $x + 1, 300)", "903\n");
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run(deep + "echo @deep(fn(x) => $x + 1, 2000)", compile));
+            Assert.Equal(ErrorTypes.Limit, ex.Type);
+        }
+    }
+
+    [Fact]
+    public void ALambdaThatFailsInAFunctionsLoopFailsTheSameInEveryTier()
+    {
+        const string script = """
+            fn run(f, n) {
+              $q = 0
+              for r in 0..$n {
+                $q = $f($q)
+              }
+              return $q
+            }
+            echo @run(fn(x) => $x + 1, 3)
+            """;
+        SameInEveryTier(script, "3\n");
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run(script + "\necho @run(fn(x) => $x + $missing, 3)", compile));
+            Assert.Equal(ErrorTypes.Name, ex.Type);
         }
     }
 }

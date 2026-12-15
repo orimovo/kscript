@@ -650,6 +650,11 @@ namespace KScript.Runtime
                 case CallNode { Callee: VariableNode callee } call when parameters == InLoop && lex.Region.Borrowed?.Contains(callee.Name) == true
                     && lex.Candidates(callee.Name) is { Length: 1 } held:
                     return TypedLambdaCall(call, held[0], ctx, lex);
+                // $add($t) in any other typed loop, a function's among them: only in a loop that can reach nothing but
+                // what its own code names (see LoopSets), of a variable it never sets.
+                case CallNode { Callee: VariableNode callee } call when parameters == InLoop && lex.Region.Borrowed == null
+                    && LoopSets() is { } sets && !sets.Contains(callee.Name) && lex.Candidates(callee.Name) is { Length: <= 1 } holds:
+                    return TypedLambdaCall(call, holds.Length == 1 ? holds[0] : -1, ctx, lex, string.Intern(callee.Name), sets);
                 case MethodCallNode { Name: "count", NullSafe: false, ArgumentList: not null, Arguments.Count: 0, Target: VariableNode counted }
                     when parameters == InLoop && lex.Candidates(counted.Name) is { Length: > 0 } holders:
                     return new CountNumber(it, module, holders);
@@ -827,7 +832,7 @@ namespace KScript.Runtime
         /// <c>$add($t)</c> in a loop that keeps <c>$add</c> in a slot (see Borrowing): while it holds a lambda whose value
         /// is numbers, the value is worked out here from the numbers given, with no call made.
         /// </summary>
-        private NumberNode TypedLambdaCall(CallNode call, int slot, EvalContext ctx, Lex lex)
+        private NumberNode TypedLambdaCall(CallNode call, int slot, EvalContext ctx, Lex lex, string name = null, HashSet<string> sets = null)
         {
             int count = call.Arguments.Count;
             if (count is 0 or > 2) return null;
@@ -839,10 +844,47 @@ namespace KScript.Runtime
                 args[i] = TypedNumber(a.Value, ctx, lex, InLoop);
                 if (args[i] == null) return null;
             }
-            return new LambdaCallNumber(it, slot, args);
+            return new LambdaCallNumber(it, slot, args, name, sets);
         }
 
-        private sealed class LambdaCallNumber(Interpreter interpreter, int slot, NumberNode[] args) : NumberNode
+        // The outermost loop being built typed, and the names it sets when its code is sealed (see LoopSets).
+        private MarkupElement typedRoot;
+        private HashSet<string> typedRootSets;
+        private bool typedRootAsked;
+
+        /// <summary>
+        /// The names the typed loop being built sets, its items included, when all of it is code that can reach only
+        /// the variables it names (see <see cref="Sealed"/>): its only calls are then of what a variable holds. Null
+        /// for any other loop. One run of typed code never goes past that loop (see NumberEnv.Run).
+        /// </summary>
+        private HashSet<string> LoopSets()
+        {
+            if (typedRoot == null) return null;
+            if (typedRootAsked) return typedRootSets;
+            typedRootAsked = true;
+            typedRootSets = null;
+            if (it.Options.Scripts != null) return null;
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var sets = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                if (Sealed(typedRoot, names, sets, sets, sets, new Dictionary<string, int>(StringComparer.Ordinal), sets)) typedRootSets = sets;
+            }
+            catch (Exception)
+            {
+                // Not vetted: its calls are made the usual way.
+            }
+            return typedRootSets;
+        }
+
+        /// <summary>
+        /// A call of a lambda a variable holds, worked out as numbers. <paramref name="sets"/> is null in a loop that
+        /// borrows, whose calls were vetted as it started (see Borrowing.CallsReachNothing). In any other loop it is
+        /// the names the loop sets (see <see cref="LoopSets"/>), and the lambda is vetted here, each time a run of
+        /// typed code first meets it: it must read none of those names. A call the loop makes the usual way may set
+        /// anything, so what was found is found again after one (see Interpreter.ValueCalls).
+        /// </summary>
+        private sealed class LambdaCallNumber(Interpreter interpreter, int slot, NumberNode[] args, string name, HashSet<string> sets) : NumberNode
         {
             // The last lambda found here, as written: its value as numbers (null when it isn't one) and the variables
             // of its closure the value reads.
@@ -852,8 +894,11 @@ namespace KScript.Runtime
             // What a run found (see NumberEnv.Run): the lambda, and its closure's variables as they are for the whole
             // run, as nothing in a loop that borrows can set them.
             private int run;
+            private int calls;
             private Lambda found;
             private Cell[] values;
+            // Whether the lambda as written reads a name the loop sets.
+            private bool reaches;
 
             private struct Pair
             {
@@ -862,8 +907,16 @@ namespace KScript.Runtime
 
             public override double Eval(ref NumberEnv env)
             {
-                if (env.Slots[slot].O is not Lambda lambda) return Bail();
-                if (!ReferenceEquals(found, lambda) || run != env.Run) Look(lambda, env.Run);
+                bool same = run == env.Run && calls == interpreter.ValueCalls;
+                // A variable no block of the region has set is the scope's (a function's parameter, called by the
+                // interpreter): the loop never sets it, so it holds what it held when the run first looked.
+                object held = slot >= 0 ? env.Slots[slot].O : Unset;
+                Lambda lambda = held != Unset ? held as Lambda
+                    : name == null ? null
+                    : same && found != null ? found
+                    : env.Scope.TryGet(name, out object outside) ? outside as Lambda : null;
+                if (lambda == null) return Bail();
+                if (!same || !ReferenceEquals(found, lambda)) Look(lambda, env.Run);
                 int depth = env.Depth + 1;
                 if (depth > interpreter.Options.MaxCallDepth || depth % StackCheckInterval == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return Bail();
                 Pair pair = default;
@@ -890,9 +943,12 @@ namespace KScript.Runtime
                     var reads = new List<string>();
                     body = Prepare(lambda.Node, reads);
                     outer = reads.ToArray();
+                    reaches = sets != null && reads.Exists(sets.Contains);
                 }
                 // A call that is timed is the usual way's to make.
                 if (body == null || Timing.Timings.Recorder != null) throw NumberBail.Instance;
+                // Not vetted as the loop started: nothing else may look in or set a variable while the run goes on.
+                if (sets != null && (reaches || interpreter.HasSpawned || interpreter.Options.Debugger != null)) throw NumberBail.Instance;
                 Cell[] read = values is { } kept && kept.Length == outer.Length ? kept : new Cell[outer.Length];
                 for (int i = 0; i < outer.Length; i++)
                 {
@@ -901,6 +957,7 @@ namespace KScript.Runtime
                 }
                 values = read;
                 run = now;
+                calls = interpreter.ValueCalls;
                 found = lambda;
             }
 
