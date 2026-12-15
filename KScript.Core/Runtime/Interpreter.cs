@@ -26,6 +26,12 @@ namespace KScript.Runtime
         {
             get { lock (spawned) return spawned.Count > 0; }
         }
+
+        /// <summary>
+        /// How many calls compiled code has made of what a variable holds (see FastBlocks.CompileValueCall): typed code
+        /// that kept what a lambda's closure held looks again when this has moved. Only ever compared for being the same.
+        /// </summary>
+        internal int ValueCalls;
         // How deep calls are on each thread. The box this thread last used is kept at hand (see Depth).
         private readonly ThreadLocal<CallDepth> callDepth = new ThreadLocal<CallDepth>(() => new CallDepth());
         private static int interpreters;
