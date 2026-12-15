@@ -23,6 +23,27 @@ public class CompiledTierParityTests
             Assert.Equal(expected, Run(script, compile));
     }
 
+    /// <summary>The smallest step budget the script finishes in, found by halving.</summary>
+    private static long StepsNeeded(string script, Compilation compile)
+    {
+        long low = 1, high = 100_000;
+        while (low < high)
+        {
+            long middle = (low + high) / 2;
+            var interpreter = new Interpreter(KScriptHost.ForText(new StringWriter(), ""), options: new InterpreterOptions { Compile = compile, MaxSteps = middle });
+            try
+            {
+                interpreter.RunText(script, Path.Combine(Path.GetTempPath(), "steps.kscript"));
+                high = middle;
+            }
+            catch (KScriptException ex) when (ex.Type == ErrorTypes.Limit)
+            {
+                low = middle + 1;
+            }
+        }
+        return low;
+    }
+
     [Fact]
     public void WhileLeavesAndSkipsThroughAnIfChain()
     {
@@ -104,27 +125,7 @@ public class CompiledTierParityTests
             }
             echo $t
             """;
-        long? StepsNeeded(Compilation compile)
-        {
-            // The smallest budget the script finishes in, found by halving.
-            long low = 1, high = 100_000;
-            while (low < high)
-            {
-                long middle = (low + high) / 2;
-                var interpreter = new Interpreter(KScriptHost.ForText(new StringWriter(), ""), options: new InterpreterOptions { Compile = compile, MaxSteps = middle });
-                try
-                {
-                    interpreter.RunText(script, Path.Combine(Path.GetTempPath(), "steps.kscript"));
-                    high = middle;
-                }
-                catch (KScriptException ex) when (ex.Type == ErrorTypes.Limit)
-                {
-                    low = middle + 1;
-                }
-            }
-            return low;
-        }
-        Assert.Equal(StepsNeeded(Compilation.Regions), StepsNeeded(Compilation.Full));
+        Assert.Equal(StepsNeeded(script, Compilation.Regions), StepsNeeded(script, Compilation.Full));
     }
 
     [Fact]
@@ -491,5 +492,270 @@ public class CompiledTierParityTests
             var ex = Assert.Throws<KScriptException>(() => Run(script, compile));
             Assert.Equal(type, ex.Type.ToString());
         }
+    }
+
+    /// <summary>A call site that keeps calling one record type's expression method: arguments and results are converted or refused, and the record's changes are seen.</summary>
+    [Fact]
+    public void ARecordMethodCalledInALoopConvertsAndRefusesAsTheInterpreterDoes()
+    {
+        SameInEveryTier("""
+            type Point {
+              x: int
+              y: int
+              fn dist(): int => .x * .x + .y * .y
+              fn moved(by: int): int => .x + $by
+              fn scaled(k) => .x * $k
+              fn half(): int => .x / 2
+              fn bigger(than: int): bool => .x > $than and .y > $than
+              fn pick(first: bool) => $first ? .x : .y
+              fn name(): string => .x
+            }
+            $p = Point({ x: 3, y: 4 })
+            $t = 0
+            for i in 0..8 {
+              $t += $p->dist() + $p->moved($i) + $p->scaled(2)
+            }
+            echo $t
+            for v in [1, '2', 3.0, 2.5, 'x', [1]] {
+              try {
+                echo $p->moved($v)
+              } catch err {
+                echo $err.type
+              }
+            }
+            for q in [Point({ x: 4, y: 2 }), Point({ x: 5, y: 2 }), Point({ x: 6, y: 4 })] {
+              try {
+                echo $q->half()
+              } catch err {
+                echo $err.type
+              }
+              echo "{ $q->bigger(1) } { $q->pick(true) } { $q->pick(false) }"
+              try {
+                echo $q->name()
+              } catch err {
+                echo $err.type
+              }
+            }
+            for i in 0..4 {
+              $p.x = $i
+              echo $p->dist()
+            }
+            for k in [2, 'a', [1], null, 2.5] {
+              try {
+                echo $p->scaled($k)
+              } catch err {
+                echo $err.type
+              }
+            }
+            for i in 0..3 {
+              try {
+                echo $p->moved()
+              } catch err {
+                echo $err.type
+              }
+              try {
+                echo $p->moved(1, 2)
+              } catch err {
+                echo $err.type
+              }
+            }
+            """, "300\n4\n5\n6\n5\nType\nType\n2\ntrue 4 2\nType\n2\ntrue 5 2\nType\n3\ntrue 6 4\nType\n16\n17\n20\n25\n6\nType\nType\nType\n7.5\nArgument\nArgument\nArgument\nArgument\nArgument\nArgument\n");
+    }
+
+    /// <summary>The site remembers one type at a time and never lets a private method through.</summary>
+    [Fact]
+    public void OneCallSiteServesTwoRecordTypesAndKeepsPrivateMembersPrivate()
+    {
+        SameInEveryTier("""
+            type Account {
+              private secret: int = 7
+              owner: string
+              private fn hidden(): int => .secret * 2
+              fn reveal(): int => .secret + 1
+              fn twice(): int => .secret + .secret
+            }
+            type Other {
+              owner: string
+              fn reveal(): int => 100
+              fn twice() => .owner
+            }
+            $a = Account({ owner: 'k' })
+            $o = Other({ owner: 'z' })
+            for r in [$a, $a, $o, $a, $o, $o, $a] {
+              echo "{ $r->reveal() } { $r->twice() }"
+            }
+            for i in 0..3 {
+              try {
+                echo $a->hidden()
+              } catch err {
+                echo $err.type
+              }
+            }
+            for v in [$a, null, $a] {
+              echo $v?->reveal() ?? 'none'
+            }
+            """, "8 14\n8 14\n100 z\n8 14\n100 z\n100 z\n8 14\nContext\nContext\nContext\n8\nnone\n8\n");
+    }
+
+    /// <summary>Closures reading and loops writing the script's variables: typed and constant ones refuse, and one holding a function can be given another.</summary>
+    [Fact]
+    public void AnOuterVariableWrittenInALoopKeepsItsRules()
+    {
+        SameInEveryTier("""
+            $base = 3
+            $add = fn(x) => $x + $base
+            $t = 0
+            $n: int = 0
+            const $fixed = 9
+            $words = 'a'
+            for i in 0..6 {
+              $t = $add($t)
+              $n = $add($i)
+              $words = $words + $i
+              if $i == 3 { $base = 10 }
+            }
+            echo "{ $t } { $n } { $words }"
+            $id = fn(x) => $x
+            $a = $id([1, 2])
+            $b = $id(3)
+            $c = $id('s')
+            $d = $id(null)
+            echo "{ $a->join(',') } { $b } { $c } { $d ?? 'none' }"
+            for v in [1, [2], 'three', 4.5, { k: 1 }, 6] {
+              $got = $id($v)
+              echo $got->type()
+            }
+            for i in 0..3 {
+              try {
+                $fixed = $i
+              } catch err {
+                echo $err.type
+              }
+              try {
+                $n = 'text'
+              } catch err {
+                echo $err.type
+              }
+            }
+            echo "{ $fixed } { $n }"
+            fn one() => 1
+            fn two() => 2
+            $f = @one
+            for i in 0..4 {
+              echo $f()
+              $f = $i % 2 == 0 ? @two : @one
+            }
+            $f = 5
+            try {
+              echo $f(1)
+            } catch err {
+              echo $err.type
+            }
+            """, "32 15 a012345\n1,2 3 s none\nnumber\nnumber[]\nstring\nnumber\nmap\nnumber\nConst\nType\nConst\nType\nConst\nType\n9 15\n1\n2\n1\n2\nType\n");
+    }
+
+    /// <summary>Remainder tests against a literal, sums past the safe whole numbers, and a number variable that turns to text part-way.</summary>
+    [Fact]
+    public void AWhileIfChainOnRemaindersMatchesTheInterpreter()
+    {
+        SameInEveryTier("""
+            $i = 0
+            $t = 0
+            while $i < 20 {
+              if $i % 3 == 0 { $t += 1 } elif $i % 3 == 1 { $t += 2 } else { $t += 3 }
+              if $i % 4 != 0 { $t += $i }
+              $i += 1
+            }
+            echo $t
+            $x = -7
+            $out = []
+            while $x < 8 {
+              if $x % 3 == 0 { $out += ['z'] } elif $x % 3 == 1 { $out += ['p'] } elif $x % 3 == -1 { $out += ['m'] } else { $out += [$x] }
+              $x += 2.5
+            }
+            echo $out->join(',')
+            $big = 9007199254740000
+            $k = 0
+            while $k < 5 {
+              if $k % 2 == 0 { $big += 500 } else { $big += $big }
+              $k += 1
+            }
+            echo $big
+            $v = 0
+            $s = 0
+            while $v < 9 {
+              if $v % 2 == 0 { $s += $v } elif $v == 5 { $v = '7' } else { $s += 1 }
+              $v += 1
+            }
+            echo "{ $v } { $s }"
+            $w = 0
+            $u = 'a'
+            $q = 0
+            while $q < 4 {
+              if $q % 2 == 0 { $u += $q } else { $w += $q }
+              $q += 1
+            }
+            echo "{ $w } { $u }"
+            """, "189\nm,-4.5,-2,0.5,z,5.5\n36028797018963500\n71 8\n4 a02\n");
+    }
+
+    /// <summary>A method that fails after its call site has warmed up fails as it would have cold, and a loop item holding the field's name still wins over the record.</summary>
+    [Fact]
+    public void ARecordMethodFailsTheSameAfterItsSiteWarmsUp()
+    {
+        const string script = """
+            type Counter {
+              n: int
+              fn deep(d: int): int => .n / $d
+            }
+            fn run(c, list) {
+              $t = 0
+              for d in $list {
+                $t += $c->deep($d)
+              }
+              return $t
+            }
+            $c = Counter({ n: 6 })
+            echo @run($c, [1, 2, 3])
+            for item in [{ n: 100 }, { m: 1 }] {
+              for d in [1, 2, 3] {
+                echo $c->deep($d)
+              }
+            }
+            """;
+        SameInEveryTier(script, "11\n6\n3\n2\n6\n3\n2\n");
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run(script + "\necho @run($c, [1, 2, 3, 6, 0])", compile));
+            Assert.Equal(ErrorTypes.Math, ex.Type);
+        }
+    }
+
+    [Fact]
+    public void ACallThatNeverReturnsStopsAtTheDepthLimitInEveryTier()
+    {
+        const string script = """
+            type Node {
+              n: int
+              fn down(by: int): int => .n + $by
+            }
+            $node = Node({ n: 1 })
+            $again = fn(x) => $again($node->down($x))
+            echo $again(1)
+            """;
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run(script, compile));
+            Assert.Equal(ErrorTypes.Limit, ex.Type);
+        }
+    }
+
+    [Theory]
+    [InlineData("$i = 0\n$t = 0\nwhile $i < 300 {\n  if $i % 3 == 0 { $t += 1 } elif $i % 3 == 1 { $t += $i } else { $t = $t - 1 }\n  if $i % 7 != 0 { $t += 2 }\n  $i += 1\n}\necho $t")]
+    [InlineData("type P {\n  x: int\n  fn sum(by: int): int => .x + $by\n}\n$p = P({ x: 2 })\n$t = 0\nfor i in 0..300 {\n  $t += $p->sum($i)\n}\necho $t")]
+    [InlineData("$base = 2\n$add = fn(x) => $x + $base\n$t = 0\nfor i in 0..300 {\n  $t = $add($t)\n}\necho $t")]
+    public void FasterLoopsCountTheSameStepsInEveryTier(string script)
+    {
+        Assert.Equal(StepsNeeded(script, Compilation.Regions), StepsNeeded(script, Compilation.Full));
     }
 }

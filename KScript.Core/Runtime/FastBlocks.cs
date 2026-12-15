@@ -301,6 +301,55 @@ namespace KScript.Runtime
         }
 
         /// <summary>
+        /// A type's method <c>fn name(a, b) =&gt; value</c> compiled with its parameters, the record it runs on
+        /// (<c>this</c>) and the loop item its type sits in each in a slot of a region of its own, so a call needs no
+        /// scope for the record's fields or for itself (see UserFunction.DirectValue). Only for a value that reads
+        /// nothing by name but its parameters and <c>.field</c>: any other may read a field as a variable, which only
+        /// the method's scope holds. Null for those, or when the region can't hold the value.
+        /// </summary>
+        internal LambdaBody MethodValue(ExprNode value, string[] names, EvalContext ctx)
+        {
+            if (it.Options.Compile is not (Compilation.Full or Compilation.Regions)) return null;
+            if (names.Length > 6 || Array.IndexOf(names, "this") >= 0 || !ReadsOnlyItsRecord(value, names)) return null;
+            var slots = new string[names.Length + 2];
+            names.CopyTo(slots, 0);
+            slots[names.Length] = "this";
+            slots[names.Length + 1] = DotMembers.LoopItemVariable;
+            var region = new Region();
+            var root = new Lex(region, null);
+            foreach (string name in slots)
+            {
+                root.Declare(name);
+                region.Assign(name);
+            }
+            region.Parameters = slots;
+            region.OwnCell = region.Count++;
+            Expr body;
+            try
+            {
+                body = Compile(value, ctx, root);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            return region.Refused ? null : new LambdaBody(ctx.Origin, body, region.Count);
+        }
+
+        // Whether a method's value is made of its parameters, plain literals, .field of its record and operators on those.
+        private static bool ReadsOnlyItsRecord(ExprNode node, string[] names) => node switch
+        {
+            LiteralNode { FenceTag: null, Template: null, Kind: LiteralKind.Number or LiteralKind.String or LiteralKind.Bool or LiteralKind.Null } => true,
+            VariableNode v => Array.IndexOf(names, v.Name) >= 0,
+            LambdaNode { DotName: not null } dot => DotField(dot) is (_, null),
+            BinaryNode { Operator: "+" or "-" or "*" or "/" or "%" or "%%" or "~/" or "==" or "!=" or "<" or "<=" or ">" or ">=" or "and" or "or" } b =>
+                ReadsOnlyItsRecord(b.Left, names) && ReadsOnlyItsRecord(b.Right, names),
+            UnaryNode { Operator: "-" or "not" } u => ReadsOnlyItsRecord(u.Operand, names),
+            ConditionalNode c => ReadsOnlyItsRecord(c.Condition, names) && ReadsOnlyItsRecord(c.WhenTrue, names) && ReadsOnlyItsRecord(c.WhenFalse, names),
+            _ => false,
+        };
+
+        /// <summary>
         /// A lambda body that is a map literal of the parameter itself, plain text, true or false, and "text {$item}"
         /// or "{$item} text": each map is made straight from the item, as the compiled literal would make it (the same
         /// shared names, <see cref="Values.JoinText"/> for the text), without a frame, a closure for each value or a
@@ -2541,7 +2590,21 @@ namespace KScript.Runtime
             // Interned, as a function's parameters are, so the scope finds it by reference.
             string name = string.Intern(v.Name);
             // A number is never a declared type, and is the usual value: asked first, as the interface test is slow for it.
-            return env => env.Scope.TryGet(name, out object value) && (value is double || value is not IDeclaredType) ? value : interpreter.Evaluate(v, Materialize(env, lex), ctx);
+            // So is the value it gave last time, such as a function or a record a loop reads on every turn.
+            object seen = null;
+            return env =>
+            {
+                if (env.Scope.TryGet(name, out object value))
+                {
+                    if (value is double || ReferenceEquals(value, seen)) return value;
+                    if (value is not IDeclaredType)
+                    {
+                        seen = value;
+                        return value;
+                    }
+                }
+                return interpreter.Evaluate(v, Materialize(env, lex), ctx);
+            };
         }
 
         /// <summary>
@@ -2569,6 +2632,64 @@ namespace KScript.Runtime
                 target != null && target.GetType() == Type && module.Tables.MethodVersion == Basis && !Interpreter.HasExtensions(module)
                 && (!Apart || Values.TryNumber((string)target, out _) == NumberText)
                 && (target is not List<object> list || Interpreter.PlainReceiver(list));
+        }
+
+        /// <summary>
+        /// The method a place's <c>$record->name(...)</c> found on a record of one type, to run straight from its
+        /// value (see UserFunction.DirectValue): still the one to call for a record of that type while the script has
+        /// no extension methods, the type no catches, and the method's parameters mean what they did.
+        /// </summary>
+        private sealed class RecordMethodSite
+        {
+            public RecordType Type;
+            public UserFunction Declared;
+            public UserFunction.ValueCall Way;
+            // The scope the method's type was declared in, which the value runs in.
+            public Scope Closure;
+            // Whether the method sets a field of its record (see Ownership.ChangesReceiver).
+            public bool Changes;
+            // A frame a finished call left for the next one: nothing in such a value can keep hold of it.
+            public Cell[] Spare;
+
+            public bool Still(Interpreter interpreter, Module module) =>
+                interpreter.Options.Debugger == null && !Interpreter.HasExtensions(module) && Type.Catches is not { Count: > 0 } && Declared.StillValue(Way);
+
+            /// <summary>Null for a method a call can't run this way: a private one, one with catches, one DirectValue refuses.</summary>
+            public static RecordMethodSite For(Interpreter interpreter, Record record, string name, int count)
+            {
+                RecordType type = record.Type;
+                if (!type.OwnMethods.TryGetValue(name, out MarkupElement declaration) || type.PrivateOwner(name, method: true) != null
+                    || type.Catches is { Count: > 0 }) return null;
+                RecordType owner = type.MethodOwner(name, declaration);
+                UserFunction declared = interpreter.DeclaredMethod(declaration, owner.Closure, owner.Module, type.Catches);
+                if (declared.DirectValue(interpreter, count) is not { } way) return null;
+                return new RecordMethodSite
+                {
+                    Type = type, Declared = declared, Way = way, Closure = owner.Closure, Changes = Ownership.ChangesReceiver(record, name),
+                };
+            }
+        }
+
+        // Each argument into the frame of a method's value, a number with no box where it is one. Every argument is
+        // worked out; false when one isn't a value its parameter takes as it is, and the usual call then says what to do.
+        private static bool FillValueFrame(Env env, Cell[] frame, PlainKind[] kinds, Expr[] args, Num[] numbers)
+        {
+            bool fits = true;
+            for (int i = 0; i < args.Length; i++)
+            {
+                PlainKind kind = kinds[i];
+                if (numbers[i] is Num n && kind is PlainKind.Number or PlainKind.Int or PlainKind.Any && n(env, out double x))
+                {
+                    frame[i].O = Number;
+                    frame[i].D = x;
+                    if (kind == PlainKind.Int && !(Math.Abs(x) < 4503599627370496.0 ? (double)(long)x == x : !double.IsNaN(x))) fits = false;
+                    continue;
+                }
+                object v = args[i](env);
+                frame[i].O = v;
+                if (v is BareWord or BareList or LatePositional or DotMember || !kind.Holds(v)) fits = false;
+            }
+            return fits;
         }
 
         /// <summary>
@@ -2901,14 +3022,19 @@ namespace KScript.Runtime
             // with every slot copied into it, which made each read cost as much as a dozen statements.
             Expr loop = Lookup(DotMembers.LoopItemVariable, lex), self = Lookup("this", lex);
             Expr key = at == null ? null : Compile(at, ctx, lex);
+            // Interned, as a type's field names are, so the record finds it by reference.
+            field = string.Intern(field);
             if (key == null)
             {
                 // .name alone: a plain map's value, or the field a record holds when reading it needs no more than
                 // that (the record's own method reads it, or it isn't private).
-                return env =>
+                Expr general = env =>
                 {
                     object me = self(env);
-                    object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, me, field);
+                    var item = loop(env) as DotMembers.LoopItem;
+                    // With no loop item to ask first, a field the record holds is its own (see DotMembers.OwnerOf).
+                    if (item == null && me is Record mine && mine.TryGetValue(field, out object own)) return own;
+                    object owner = DotMembers.OwnerOf(interpreter, item, me, field);
                     if (owner is Record record)
                     {
                         if ((ReferenceEquals(owner, me) || record.Type.PrivateOwner(field, false) == null) && record.TryGetValue(field, out object held))
@@ -2917,6 +3043,17 @@ namespace KScript.Runtime
                     else if (Ownership.IsPlainMap(owner) && ((ScriptMap)owner).TryGetValue(field, out object value)) return value;
                     return interpreter.Evaluate(dot, lex == null ? env.Scope : Materialize(env, lex), ctx);
                 };
+                // In a method's value (see MethodValue) the record and the loop item each have the one slot: with no
+                // loop item, the field the record holds, read with nothing asked of a scope.
+                if (lex?.Candidates("this") is [int selfAt] && lex.Candidates(DotMembers.LoopItemVariable) is [int loopAt])
+                {
+                    return env =>
+                    {
+                        Cell[] cells = env.Slots;
+                        return cells[loopAt].O == null && cells[selfAt].O is Record mine && mine.TryGetValue(field, out object own) ? own : general(env);
+                    };
+                }
+                return general;
             }
             return env =>
             {
@@ -3059,11 +3196,49 @@ namespace KScript.Runtime
             // ->count() and the like read a list without keeping it, so it stays its variable's own (see Peek).
             Expr peek = core != 0 && method.Target is VariableNode held ? Peek(held, ctx, lex) : null;
             bool safe = method.NullSafe;
+            // $point->dist(): a record's own method, run straight from its value where it can be (see RecordMethodSite).
+            Num[] numbers = core == 0 ? method.Arguments.Select(a => CompileNumber(a.Value, lex)).ToArray() : null;
+            RecordMethodSite recordSite = null;
+            int recordMisses = 0;
             return env =>
             {
                 object t = (peek ?? target)(env);
                 // $user?->name(): null for a null user, without reading the arguments.
                 if (t == null && safe) return null;
+                List<object> a;
+                bool writableNow = false;
+                if (t is Record mine && recordSite is { } own && ReferenceEquals(mine.Type, own.Type) && own.Still(interpreter, ctx.Module))
+                {
+                    Cell[] frame = Interlocked.Exchange(ref own.Spare, null) ?? NewFrame(own.Way.Body.Slots);
+                    if (FillValueFrame(env, frame, own.Way.Kinds, args, numbers))
+                    {
+                        if (own.Changes && writable != null)
+                        {
+                            t = writable(env);
+                            writableNow = true;
+                        }
+                        if (t is Record receiver && ReferenceEquals(receiver.Type, own.Type))
+                        {
+                            try
+                            {
+                                if (interpreter.TryCallMethodValue(own.Declared, own.Way, own.Closure, receiver, frame, args.Length, out object value))
+                                {
+                                    Clear(frame);
+                                    own.Spare = frame;
+                                    return value;
+                                }
+                            }
+                            catch (Exception ex) when (NeedsPlace(ex, method, ctx))
+                            {
+                                throw Place(ex, method, ctx);
+                            }
+                        }
+                    }
+                    // Not run: the usual call, with the values already worked out.
+                    a = new List<object>(args.Length);
+                    for (int i = 0; i < args.Length; i++) a.Add(frame[i].Value);
+                    return Invoke(env, t, a, writableNow);
+                }
                 // Common compiled text operations can use the resolved handler
                 // without building an argument list. Evaluate each argument once.
                 if (t is string text && args.Length == 1 && found_ is MethodSite quickSite &&
@@ -3080,14 +3255,19 @@ namespace KScript.Runtime
                     }
                     catch (Exception ex) when (NeedsPlace(ex, method, ctx)) { throw Place(ex, method, ctx); }
                 }
-                var a = new List<object>(args.Length);
+                a = new List<object>(args.Length);
                 foreach (Expr arg in args) a.Add(arg(env));
+                return Invoke(env, t, a, false);
+            };
+
+            object Invoke(Env env, object t, List<object> a, bool writableNow)
+            {
                 // ->count(), ->has(key), ->to_string() of a plain value, without binding (see CoreMethod).
                 if (core != 0 && interpreter.CoreMethod(t, core, a.Count > 0 ? a[0] : null, ctx.Module) is var found && found != Interpreter.NotCore)
                     return found;
                 // Any other method may keep the value, so the variable hands it out.
                 if (peek != null) t = target(env);
-                if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
+                if (!writableNow && writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
                 try
                 {
                     // The method this place found last time, while the value is of the same kind and nothing could
@@ -3099,13 +3279,20 @@ namespace KScript.Runtime
                         found_ = site;
                         return interpreter.InvokeFound(site.Method, t, a, CallerScope(env, lex), ctx);
                     }
-                    return interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
+                    object result = interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
+                    // Looked for on the first calls, then now and then: a method's first call works out what its
+                    // parameters and its result take.
+                    if (core == 0 && t is Record called && !ReferenceEquals(recordSite?.Type, called.Type)
+                        && (recordMisses++ < 4 || (recordMisses & 1023) == 0)
+                        && RecordMethodSite.For(interpreter, called, name, args.Length) is { } made)
+                        recordSite = made;
+                    return result;
                 }
                 catch (Exception ex) when (NeedsPlace(ex, method, ctx))
                 {
                     throw Place(ex, method, ctx);
                 }
-            };
+            }
         }
 
         private static MethodSite FindMethodSite(Interpreter interpreter, object target, string name, Module module)
@@ -3293,7 +3480,7 @@ namespace KScript.Runtime
                 object target = callee(env);
                 try
                 {
-                    if (count > 0 && Values.Unwrap(target) is Lambda lambda && count <= lambda.Parameters.Count
+                    if (count > 0 && Values.Unwrap(target) is Lambda lambda && count <= lambda.Node.Parameters.Count
                         && (a == null ? interpreter.TryCallLambdaPlain(lambda, first, second, count, out object result)
                             : interpreter.TryCallLambdaPlain(lambda, a, out result)))
                         return result;
@@ -3914,7 +4101,7 @@ namespace KScript.Runtime
                     return env =>
                     {
                         object a = left(env), b = right(env);
-                        return a is double x && b is double y && y != 0 ? Boxes.Of(x % y) : BinarySlow(op, a, b, bin, ctx);
+                        return a is double x && b is double y && y != 0 ? Boxes.Of(Remainder(x, y)) : BinarySlow(op, a, b, bin, ctx);
                     };
             }
             return null;
