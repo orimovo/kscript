@@ -1188,6 +1188,23 @@ namespace KScript.Runtime
         }
 
         /// <summary>
+        /// A function's <c>=&gt; value</c> compiled to run in the call's scope, under the conditions
+        /// <see cref="CompiledLambda"/> compiles a lambda's in; null when it runs in the interpreter. The caller keeps
+        /// <paramref name="known"/> and <paramref name="by"/> between calls, so the value is compiled once.
+        /// </summary>
+        internal FastBlocks.LambdaBody CompiledValue(ExprNode node, EvalContext ctx, ref FastBlocks.LambdaBody known, ref FastBlocks by)
+        {
+            Module module = ctx.Module;
+            if (module == null || Options.Compile == Compilation.Off || Options.Debugger != null || !ReferenceEquals(module.Interpreter, this)) return null;
+            FastBlocks fast = module.Fast ??= new FastBlocks(this, module);
+            if (known != null && ReferenceEquals(by, fast) && ReferenceEquals(known.Origin, ctx.Origin)) return known;
+            FastBlocks.LambdaBody made = fast.Value(node, ctx);
+            known = made;
+            by = fast;
+            return made;
+        }
+
+        /// <summary>
         /// The block <see cref="ExecuteBody"/> would run for a body whose <paramref name="compiled"/> it already made,
         /// with nothing to make now; null when it would do anything else.
         /// </summary>
@@ -1616,6 +1633,48 @@ namespace KScript.Runtime
             try
             {
                 return direct.Function.RunDirect(direct, frame);
+            }
+            finally
+            {
+                box.Value = depth - 1;
+            }
+        }
+
+        /// <summary>
+        /// A lambda called from compiled code with one or two values in their places (<c>$f(1, 2)</c>), counted in the
+        /// call depth as <see cref="Call"/> counts it. False, with nothing run, when the lambda can't be called plainly,
+        /// a debugger is watching or the call is too deep: <see cref="Call"/> then runs it, or says why not.
+        /// </summary>
+        internal bool TryCallLambdaPlain(Lambda lambda, object first, object second, int count, out object result)
+        {
+            result = null;
+            if (Options.Debugger != null) return false;
+            CallDepth box = Depth();
+            int depth = box.Value + 1;
+            if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+            box.Value = depth;
+            try
+            {
+                return lambda.TryCallPlain(this, first, second, count, out result);
+            }
+            finally
+            {
+                box.Value = depth - 1;
+            }
+        }
+
+        /// <summary>As the other overload, for more values, in an array the call may keep.</summary>
+        internal bool TryCallLambdaPlain(Lambda lambda, object[] args, out object result)
+        {
+            result = null;
+            if (Options.Debugger != null) return false;
+            CallDepth box = Depth();
+            int depth = box.Value + 1;
+            if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+            box.Value = depth;
+            try
+            {
+                return lambda.TryCallPlain(this, args, out result);
             }
             finally
             {

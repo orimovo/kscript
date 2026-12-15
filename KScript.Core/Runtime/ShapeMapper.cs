@@ -434,6 +434,7 @@ namespace KScript.Runtime
                 return null;
             }
 
+            if (!FromRequest && PlainRecord(source, type) is Record plain) return plain;
             var record = new Record(type);
             var used = new HashSet<string>(StringComparer.Ordinal);
             var mapper = new ShapeMapper(interpreter, type.Closure, type.Module, normalize) { FromRequest = FromRequest };
@@ -465,6 +466,48 @@ namespace KScript.Runtime
                 foreach (string failure in Shapes.Failures(interpreter, record)) Problem(path, null, failure + ".");
             }
             Problems.AddRange(mapper.Problems);
+            return record;
+        }
+
+        /// <summary>
+        /// <see cref="PlainRecord"/> for <c>Type($data)</c>, before any of the call is set up: only a map that isn't
+        /// a record already, for a type no kind (a model, say) has to make ready first.
+        /// </summary>
+        internal static Record PlainData(object data, RecordType type) =>
+            data is ScriptMap source and not Record && type.Tag == null ? PlainRecord(source, type) : null;
+
+        /// <summary>
+        /// The record for data that already fits: a map with exactly the type's fields under their own names, each
+        /// holding a number, text or true/false of the field's type, for a type with nothing to run (no construct, no
+        /// rule on the record, no computed, private or inherited field, no project default for a field's type). It is
+        /// the record the checks below make, made without them. Null for anything else, which takes the checks.
+        /// </summary>
+        private static Record PlainRecord(ScriptMap source, RecordType type)
+        {
+            IReadOnlyList<FieldDefinition> fields = type.Fields;
+            if (source.Count != fields.Count || type.HasConstructor || type.Validators.Count != 0) return null;
+            for (int i = 0; i < fields.Count; i++)
+            {
+                FieldDefinition f = fields[i];
+                TypeRef t = f.Type;
+                if (f.Computed || f.Private || f.Owner != null && !ReferenceEquals(f.Owner, type)
+                    || f.Path.Count != 1 || f.Path[0] is not string key || !string.Equals(key, f.Name, StringComparison.Ordinal)
+                    || t.ListDepth != 0 || !t.IsBuiltIn || t.Inline != null || t.Args != null
+                    || !source.TryGetValue(key, out object raw))
+                    return null;
+                bool fits = t.Name switch
+                {
+                    "int" => raw is double whole && whole == Math.Truncate(whole),
+                    "float" or "number" => raw is double,
+                    "string" => raw is string,
+                    "bool" => raw is bool,
+                    _ => false,
+                };
+                if (!fits || !t.NoDefaults && TypeDefaults.For(type.Module, t.Name) != null) return null;
+            }
+            // Every field found under its own name in a map with no more keys than fields: nothing is left over.
+            var record = new Record(type);
+            for (int i = 0; i < fields.Count; i++) record[fields[i].Name] = source[fields[i].Name];
             return record;
         }
 
