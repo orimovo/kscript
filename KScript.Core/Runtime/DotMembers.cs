@@ -132,9 +132,15 @@ namespace KScript.Runtime
         /// <summary>The short function's chain run on the record (or the value an extension method was called on): <c>.title->upper()</c> is <c>$this.title->upper()</c>.</summary>
         private static object OnRecord(Interpreter interpreter, LambdaNode node, object self, Scope scope, EvalContext ctx)
         {
+            ExprNode body = OnRecordBodies.GetValue(node, dot => ExpressionParser.DotMethodCalls(dot.Body));
+            // .name alone on a record, the commonest read in a method: the field, read as $this.name reads it, with
+            // no scope made to hold the record.
+            if (self is Record record && body is MemberNode { NullSafe: false, Target: VariableNode { Name: ExpressionParser.ItemParameter } } member
+                && !Interpreter.MayBeCompound(member))
+                return interpreter.ReadRecordMember(member, record, scope, ctx);
             Scope inner = scope.Child();
             inner.Declare(ExpressionParser.ItemParameter, self);
-            return interpreter.Evaluate(OnRecordBodies.GetValue(node, dot => ExpressionParser.DotMethodCalls(dot.Body)), inner, ctx);
+            return interpreter.Evaluate(body, inner, ctx);
         }
 
         // The chain each .name runs on its record, rebuilt once per node: a fresh tree on every read missed every cache

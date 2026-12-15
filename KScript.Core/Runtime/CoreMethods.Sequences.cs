@@ -238,6 +238,90 @@ namespace KScript.Runtime
             return WholeNumbers.Settle(total);
         }
 
+        /// <summary>
+        /// The picks of <c>-&gt;combinations()</c> or <c>-&gt;permutations()</c>, made as they are read. A search that
+        /// gives each pick's items to a function's parameters (<c>-&gt;find(fn(a, b) =&gt; ...)</c>) reads them through
+        /// <see cref="Matching"/>, which makes a list only for a pick the function keeps.
+        /// </summary>
+        private sealed class PickSequence(IEnumerable<object> source, int? size, bool permutations, CallContext c) : IEnumerable<object>
+        {
+            public IEnumerator<object> GetEnumerator() => LazyArrangements(source, size, permutations, c).GetEnumerator();
+
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+            /// <summary>The picks <c>fn</c> of <paramref name="use"/> says true for, as filtering each pick in turn gives them.</summary>
+            public IEnumerable<object> Matching(CallContext use)
+            {
+                ICallable fn = use.Fn(0);
+                Lambda.PlainRun run = (fn as Lambda)?.StartPlainRun(use.Interpreter);
+                // Only a list's picks, for a lambda that names one parameter per picked item (see Apply); a list
+                // can be read in place, where any other source is read once into a buffer by the picks themselves.
+                if (run == null || source is not List<object> items || run.Parameters < 2 || run.Parameters != (size ?? items.Count))
+                {
+                    foreach (object item in TransformEach(this, use, filter: true, fn, run)) yield return item;
+                    yield break;
+                }
+
+                int width = run.Parameters, count = items.Count;
+                if (width > count) yield break;
+                int[] picked = Enumerable.Range(0, width).ToArray();
+                bool[] used = null;
+                // A comparison of numbers needs no call at all: nothing it does can change the list.
+                double[] numbers = run.TestsPicks ? AllNumbers(items) : null;
+                double[] values = numbers == null ? null : new double[width];
+                Interpreter interpreter = use.Interpreter;
+                int index = 0;
+                do
+                {
+                    // One step for each item picked and one for the function, as reading and filtering a pick count.
+                    interpreter.Step(width + 1);
+                    bool matched;
+                    if (numbers != null)
+                    {
+                        for (int i = 0; i < width; i++) values[i] = numbers[picked[i]];
+                        if (!run.TryTestPick(values, out matched)) matched = Values.Truthy(run.CallPick(items, picked));
+                    }
+                    else if (Bound(items, picked)) matched = Values.Truthy(run.CallPick(items, picked));
+                    else matched = Values.Truthy(Apply(use, fn, Pick(items, picked), index));
+                    index++;
+                    if (matched) yield return Pick(items, picked);
+
+                    // The first pick needs no bookkeeping, even for permutations of a large list.
+                    if (permutations && used == null)
+                    {
+                        used = new bool[count];
+                        Array.Fill(used, true, 0, width);
+                    }
+                }
+                while (NextArrangement(picked, count, used));
+            }
+
+            private static Arrangement Pick(List<object> items, int[] picked)
+            {
+                var pick = new Arrangement(Array.Empty<object>()) { Capacity = picked.Length };
+                foreach (int at in picked) pick.Add(items[at]);
+                return pick;
+            }
+
+            private static bool Bound(List<object> items, int[] picked)
+            {
+                foreach (int at in picked)
+                    if (items[at] is BareWord or BareList or LatePositional) return false;
+                return true;
+            }
+
+            private static double[] AllNumbers(List<object> items)
+            {
+                var numbers = new double[items.Count];
+                for (int i = 0; i < numbers.Length; i++)
+                {
+                    if (items[i] is not double number) return null;
+                    numbers[i] = number;
+                }
+                return numbers;
+            }
+        }
+
         private static IEnumerable<object> LazyArrangements(IEnumerable<object> source, int? size, bool permutations, CallContext c)
         {
             if (size == 0)
