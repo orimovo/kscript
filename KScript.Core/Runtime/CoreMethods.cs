@@ -423,10 +423,48 @@ namespace KScript.Runtime
             }
             if (c.Has(1) && c.Arg(1) != null)
             {
-                var keyed = copy.Select(x => (x, k: c.Call(c.Fn(1), x))).ToList();
+                ICallable by = c.Fn(1);
+                var keys = new List<object>(copy.Count);
+                // A plain lambda is given the item with no call set up (see Lambda.TryCallPlain), as ->map() gives it.
+                foreach (object x in copy)
+                    keys.Add(by is Lambda plain && plain.TryCallPlain(c.Interpreter, x, null, 1, out object key) ? key : c.Call(by, x));
+                if (SortedByNumbers(copy, keys, desc) is List<object> byNumber) return byNumber;
+                var keyed = copy.Select((x, i) => (x, k: keys[i])).ToList();
                 return (desc ? keyed.OrderByDescending(e => e.k, Values.Comparer("sort")) : keyed.OrderBy(e => e.k, Values.Comparer("sort"))).Select(e => e.x).ToList();
             }
-            return (desc ? copy.OrderByDescending(x => x, Values.Comparer("sort")) : copy.OrderBy(x => x, Values.Comparer("sort"))).ToList();
+            return SortedByNumbers(copy, copy, desc)
+                ?? (desc ? copy.OrderByDescending(x => x, Values.Comparer("sort")) : copy.OrderBy(x => x, Values.Comparer("sort"))).ToList();
+        }
+
+        /// <summary>
+        /// The items in the order of their keys when every key is a number, as the general sort orders them: items with
+        /// equal keys keep the order they came in, largest first or smallest first. The numbers are sorted as numbers,
+        /// with no value comparison called for each pair. Null when a key isn't a plain number, which the general sort takes.
+        /// </summary>
+        private static List<object> SortedByNumbers(List<object> items, List<object> keys, bool desc)
+        {
+            int count = items.Count;
+            if (count < 2) return null;
+            var numbers = new NumberKey[count];
+            for (int i = 0; i < count; i++)
+            {
+                if (keys[i] is not double number || double.IsNaN(number)) return null;
+                numbers[i] = new NumberKey(number, i);
+            }
+            // Where each item came in settles equal keys, so no two entries are equal and any sort gives one order.
+            numbers.AsSpan().Sort(new NumberKeyOrder(desc));
+            var sorted = new List<object>(count);
+            for (int i = 0; i < count; i++) sorted.Add(items[numbers[i].Index]);
+            return sorted;
+        }
+
+        private readonly record struct NumberKey(double Key, int Index);
+
+        // A struct, so the sort is made for it and calls the comparison directly.
+        private readonly struct NumberKeyOrder(bool desc) : IComparer<NumberKey>
+        {
+            public int Compare(NumberKey a, NumberKey b) =>
+                a.Key < b.Key ? (desc ? 1 : -1) : a.Key > b.Key ? (desc ? -1 : 1) : a.Index.CompareTo(b.Index);
         }
 
         private static void RegisterListMethods(PackageBuilder p)
@@ -527,10 +565,18 @@ namespace KScript.Runtime
             {
                 bool started = c.Has(1);
                 object total = started ? c.Arg(1) : null;
+                ICallable fn = null;
                 foreach (object item in L(t))
                 {
-                    total = started ? c.Call(c.Fn(0), total, item) : item;
-                    started = true;
+                    if (!started)
+                    {
+                        total = item;
+                        started = true;
+                        continue;
+                    }
+                    fn ??= c.Fn(0);
+                    // A plain lambda is given the two values in their places, with no array made and its frame used again.
+                    total = fn is Lambda plain && plain.TryCallPlain(c.Interpreter, total, item, 2, out object next) ? next : c.Call(fn, total, item);
                 }
                 return total;
             });

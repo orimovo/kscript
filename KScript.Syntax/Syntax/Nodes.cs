@@ -108,7 +108,9 @@ namespace KScript.Syntax
     /// <summary>A scope lookup written as <c>$name</c> or <c>$.name</c>.</summary>
     public sealed class VariableNode : ExprNode
     {
-        public string Name { get; internal set; }
+        public string Name { get => name; internal set => name = value == null ? null : string.Intern(value); }
+        // Interned, so a scope finds a variable by reference: every node that names it holds the same string.
+        private string name;
         public TextSpan NameSpan => TextSpan.FromBounds(Math.Max(Span.Start, Span.End - Name.Length), Span.End);
     }
 
@@ -316,7 +318,9 @@ namespace KScript.Syntax
 
     public sealed class ParameterNode : ExprNode
     {
-        public string Name { get; internal set; }
+        public string Name { get => name; internal set => name = value == null ? null : string.Intern(value); }
+        // Interned, so a scope finds a variable by reference: every node that names it holds the same string.
+        private string name;
 
         /// <summary>The type written after the name, <c>fn(n: int) =&gt; ...</c>, as written; null when there is none.</summary>
         public string Type { get; internal set; }
@@ -428,7 +432,9 @@ namespace KScript.Syntax
     public sealed class AssignmentNode : ExprNode
     {
         /// <summary>The variable being assigned (with or without <c>$</c> in the source).</summary>
-        public string Name { get; internal set; }
+        public string Name { get => name; internal set => name = value == null ? null : string.Intern(value); }
+        // Interned, so a scope finds a variable by reference: every node that names it holds the same string.
+        private string name;
 
         public TextSpan NameSpan { get; internal set; }
 
