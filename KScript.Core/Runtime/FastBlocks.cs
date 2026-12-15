@@ -2256,6 +2256,7 @@ namespace KScript.Runtime
             TypedWhileStep typed = null;
             if (lex != null && !firstTierOnly)
             {
+                MarkupElement around = StartTypedRoot(e);
                 try
                 {
                     typed = TypedWhile(e, lex, firstTier);
@@ -2263,6 +2264,10 @@ namespace KScript.Runtime
                 catch (Exception)
                 {
                     typed = null;
+                }
+                finally
+                {
+                    typedRoot = around;
                 }
             }
             return typed == null ? firstTier : (env, chain) => typed.RunStatement(env, firstTier, chain);
@@ -2434,6 +2439,7 @@ namespace KScript.Runtime
             TypedStep typed = null;
             if (!firstTierOnly)
             {
+                MarkupElement around = StartTypedRoot(e);
                 try
                 {
                     typed = TypedFor(e, def, lex, firstTier);
@@ -2442,8 +2448,25 @@ namespace KScript.Runtime
                 {
                     typed = null;
                 }
+                finally
+                {
+                    typedRoot = around;
+                }
             }
             return typed;
+        }
+
+        // The loop about to be built typed is the outermost one unless another is being built around it (see
+        // LoopSets): gives what to put back when it is built.
+        private MarkupElement StartTypedRoot(MarkupElement e)
+        {
+            MarkupElement around = typedRoot;
+            if (around == null)
+            {
+                typedRoot = e;
+                typedRootAsked = false;
+            }
+            return around;
         }
 
         private static LoopSlots SlotsForLoop(MarkupElement e, Lex lex, Lex inner)
@@ -3531,6 +3554,8 @@ namespace KScript.Runtime
             string name = null;
             return env =>
             {
+                // What the call runs may set any variable: typed code that kept one looks again (see LambdaCallNumber).
+                interpreter.ValueCalls++;
                 object first = null, second = null;
                 object[] a = null;
                 if (count > 2)
