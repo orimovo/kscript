@@ -14,7 +14,8 @@ namespace KScript.Runtime
         internal FieldDefinition(string name, TypeRef type, string from, IReadOnlyList<object> path, ExprNode defaultValue, DecodedText defaultText,
             DecodedText value, string description, bool optional)
         {
-            Name = name;
+            // Interned, as compiled code's names are, so a read of the field finds it in its record by reference.
+            Name = name == null ? null : string.Intern(name);
             Type = type;
             From = from;
             Path = path;

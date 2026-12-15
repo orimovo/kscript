@@ -429,10 +429,14 @@ namespace KScript.Runtime
                 if (!s.vars.ContainsKey(name)) continue;
                 lock (s.vars)
                 {
-                    if (!s.vars.TryGetStored(name, out object old) || old is FieldBinding) return PlainAssign.Refused;
+                    // Read and set with the one look (see ScopeVariables.Place).
+                    ref object place = ref s.vars.Place(name);
+                    if (Unsafe.IsNullRef(ref place) || place is FieldBinding) return PlainAssign.Refused;
                     if (s.constants != null && s.constants.Contains(name)) return PlainAssign.Refused;
                     if (s.types != null && s.types.ContainsKey(name)) return PlainAssign.Refused;
-                    s.SetValue(name, value);
+                    // With no pattern types to look after and no function to move the version on from, SetValue only sets it.
+                    if (s.visiblePatterns == null && place is not UserFunction) place = value;
+                    else s.SetValue(name, value);
                     return PlainAssign.Assigned;
                 }
             }

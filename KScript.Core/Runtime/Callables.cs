@@ -313,7 +313,8 @@ namespace KScript.Runtime
             result = Ownership.Share(body.RunFrame(Closure, frame));
             if (frameKept > 0)
             {
-                FastBlocks.Clear(frame);
+                // A frame of one number and nothing else set holds nothing to let go of: the next call sets it again.
+                if (parameters != 1 || frame.Length != 2 || frame[0].O is not double || frame[1].O != null) FastBlocks.Clear(frame);
                 spareFrame = frame;
             }
             return true;
@@ -716,6 +717,81 @@ namespace KScript.Runtime
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
             // Never true: notes the call in the error's call chain.
             catch (Exception ex) when (CallChain.Leaving(ex, this)) { throw; }
+        }
+
+        /// <summary>
+        /// What a call site needs to run a type's method <c>fn name(a) =&gt; value</c> straight from its value, with no
+        /// scope made for the record or the call: the value compiled over a frame of the parameters and the record,
+        /// and what each parameter takes as it is. Made by <see cref="DirectValue"/>, and good while
+        /// <see cref="StillValue"/> says so.
+        /// </summary>
+        internal sealed class ValueCall
+        {
+            public FastBlocks.LambdaBody Body;
+            // For each parameter, the values it takes unchanged: Any for one with no type.
+            public PlainKind[] Kinds;
+            public int TypesVersion;
+            // Whether a project default for a type could change what a parameter or the result takes.
+            public bool Typed;
+        }
+
+        /// <summary>
+        /// For a type's method as it is declared (see Interpreter.DeclaredMethod): a way for a call that gives
+        /// <paramref name="count"/> values in their places, and nothing else, to run its value with no scope. Null
+        /// when the method needs more than that (catches, a body of statements, a type Shapes converts, a value that
+        /// reads more than its parameters and its record's fields) or hasn't been called yet.
+        /// </summary>
+        internal ValueCall DirectValue(Interpreter interpreter, int count)
+        {
+            if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return null;
+            if (catches.Length != 0 || TypeCatches is { Count: > 0 } || ValueExpression == null || !shared.plainValue || !shared.returnsRead) return null;
+            if (shared.returns != null && (shared.returnKind == PlainKind.None || shared.returnsParameter != null)) return null;
+            if (Parameters.Count != count || shared.parameterPlan is not { Plain: true } plan || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) return null;
+            string[] names = count == 0 ? Array.Empty<string>() : plan.Names;
+            if (names == null) return null;
+            var kinds = new PlainKind[count];
+            bool typed = shared.returns != null;
+            for (int i = 0; i < count; i++)
+            {
+                if (Parameters[i].Type == null) kinds[i] = PlainKind.Any;
+                else if (plan.BuiltIn[i] != null && plan.Kinds[i] != PlainKind.None)
+                {
+                    kinds[i] = plan.Kinds[i];
+                    typed = true;
+                }
+                else return null;
+            }
+            if (interpreter.CompiledMethodValue(ValueExpression, ValueContext, names) is not { } body) return null;
+            return new ValueCall { Body = body, Kinds = kinds, TypesVersion = plan.TypesVersion, Typed = typed };
+        }
+
+        /// <summary>Whether <paramref name="way"/> still runs this method as a call of it would.</summary>
+        internal bool StillValue(ValueCall way) =>
+            way.TypesVersion == KScript.Metadata.NativeTypes.Version && Timing.Timings.Recorder == null && (!way.Typed || TypeDefaults.NoneNow(Module));
+
+        /// <summary>
+        /// A call <see cref="StillValue"/> allowed, of this method as it is declared, on <paramref name="record"/>: the
+        /// parameters' values are already checked into <paramref name="frame"/>, the record and the loop item its
+        /// type sits in go after them, and the value runs in the type's <paramref name="closure"/>. As
+        /// <see cref="Call(CallContext)"/> on the method bound to the record, which is made only for an error or a
+        /// result the return type has to convert.
+        /// </summary>
+        internal object RunValue(ValueCall way, Scope closure, Record record, FastBlocks.Cell[] frame, int count)
+        {
+            Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
+            // What the method is given may stay with it (see Ownership), and so may what it gives back.
+            for (int i = 0; i < count; i++) Ownership.Share(frame[i].O);
+            try
+            {
+                frame[count].O = record;
+                frame[count + 1].O = closure.TryGet(DotMembers.LoopItemVariable, out object loop) ? loop : null;
+                object value = way.Body.RunFrame(closure, frame);
+                if (shared.returns != null && (value is DotMember || !shared.returnKind.Holds(value)))
+                    value = Rebound(CatchClauses.BindReceiver(closure, record, recordFields: true), record).CheckReturn(value, null);
+                return Ownership.Share(value);
+            }
+            // Never true: notes the call in the error's call chain.
+            catch (Exception ex) when (CallChain.Leaving(ex, Rebound(closure, record))) { throw; }
         }
 
         /// <summary>Whether a typed body's number is one the return type takes as it is; anything else the usual way checks.</summary>

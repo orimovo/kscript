@@ -1205,6 +1205,17 @@ namespace KScript.Runtime
         }
 
         /// <summary>
+        /// A method's <c>=&gt; value</c> compiled to run with no scope of its own (see <see cref="FastBlocks.MethodValue"/>),
+        /// under the conditions <see cref="CompiledValue"/> compiles a function's in; null when it can't be.
+        /// </summary>
+        internal FastBlocks.LambdaBody CompiledMethodValue(ExprNode node, EvalContext ctx, string[] names)
+        {
+            Module module = ctx.Module;
+            if (module == null || Options.Compile == Compilation.Off || Options.Debugger != null || !ReferenceEquals(module.Interpreter, this)) return null;
+            return (module.Fast ??= new FastBlocks(this, module)).MethodValue(node, names, ctx);
+        }
+
+        /// <summary>
         /// The block <see cref="ExecuteBody"/> would run for a body whose <paramref name="compiled"/> it already made,
         /// with nothing to make now; null when it would do anything else.
         /// </summary>
@@ -1640,6 +1651,11 @@ namespace KScript.Runtime
             }
         }
 
+        // A plain call from compiled code asks how much of the stack is left on every eighth level, as a typed call
+        // does (see FastBlocks.StackCheckInterval): each takes little of it, and asking costs about as much as the
+        // call. The levels between still stop at MaxCallDepth, and any call made the usual way asks every time.
+        private const int PlainStackCheck = 7;
+
         /// <summary>
         /// A lambda called from compiled code with one or two values in their places (<c>$f(1, 2)</c>), counted in the
         /// call depth as <see cref="Call"/> counts it. False, with nothing run, when the lambda can't be called plainly,
@@ -1651,7 +1667,7 @@ namespace KScript.Runtime
             if (Options.Debugger != null) return false;
             CallDepth box = Depth();
             int depth = box.Value + 1;
-            if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+            if (depth > Options.MaxCallDepth || (depth & PlainStackCheck) == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
             box.Value = depth;
             try
             {
@@ -1670,11 +1686,34 @@ namespace KScript.Runtime
             if (Options.Debugger != null) return false;
             CallDepth box = Depth();
             int depth = box.Value + 1;
-            if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+            if (depth > Options.MaxCallDepth || (depth & PlainStackCheck) == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
             box.Value = depth;
             try
             {
                 return lambda.TryCallPlain(this, args, out result);
+            }
+            finally
+            {
+                box.Value = depth - 1;
+            }
+        }
+
+        /// <summary>
+        /// A type's method called from compiled code straight into its value (see UserFunction.DirectValue), counted in
+        /// the call depth as <see cref="Call"/> counts it. False, with nothing run, when the call is too deep:
+        /// <see cref="Call"/> then says so.
+        /// </summary>
+        internal bool TryCallMethodValue(UserFunction declared, UserFunction.ValueCall way, Scope closure, Record record, FastBlocks.Cell[] frame, int count, out object result)
+        {
+            result = null;
+            CallDepth box = Depth();
+            int depth = box.Value + 1;
+            if (depth > Options.MaxCallDepth || (depth & PlainStackCheck) == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+            box.Value = depth;
+            try
+            {
+                result = declared.RunValue(way, closure, record, frame, count);
+                return true;
             }
             finally
             {

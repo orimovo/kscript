@@ -214,32 +214,75 @@ namespace KScript.Runtime
             LoopStep[][] bodies, int[][] own, Statement[] rest) : LoopStep
         {
             private int misses;
+            // Each test read in place where it is a comparison of numbers (see Comparison); a null test is the else.
+            private readonly Comparison[] quick = Array.ConvertAll(tests, test => test == null ? default : new Comparison(test));
+            // Whether no test calls anything (see Comparison.ReadsOnly), so the chain's steps can be counted together.
+            private readonly bool readsOnly = Array.TrueForAll(tests, test => test == null || new Comparison(test).ReadsOnly);
+            // For each statement, its body when that is the one sum NumberSetStep.TryAdd works out.
+            private readonly NumberSetStep[] sums = Array.ConvertAll(bodies, body => body is [NumberSetStep sum] ? sum : null);
 
             public override int Run(ref NumberEnv env)
             {
                 int at = 0;
                 if (misses <= NumberMissesAllowed)
                 {
-                    try
+                    int count = elements.Length;
+                    if (readsOnly && interpreter.steps + count + 1 < interpreter.stepStop)
                     {
-                        for (; at < tests.Length; at++)
+                        // No check falls due in the chain, nor at a sum that is all the body of the statement that
+                        // runs, and no test looks at the count: the steps are counted together, as many as one by one.
+                        try
                         {
-                            // A null test is the else. The test first: when it can't answer, nothing of this statement has happened.
-                            bool ok = tests[at] == null || tests[at].Eval(ref env);
-                            Step(interpreter, module, elements[at]);
-                            if (ok) break;
+                            for (; at < tests.Length; at++)
+                                if (tests[at] == null || quick[at].Eval(ref env)) break;
                         }
+                        catch (NumberBail)
+                        {
+                            interpreter.steps += at;
+                            misses++;
+                            return RunFirstTier(rest[at], ref env);
+                        }
+                        if (at == tests.Length)
+                        {
+                            interpreter.steps += count;
+                            return Go;
+                        }
+                        if (own[at].Length == 0 && sums[at] is { } sum && sum.TryAdd(ref env, counted: false))
+                        {
+                            interpreter.steps += count + 1;
+                            return Go;
+                        }
+                        interpreter.steps += at + 1;
                     }
-                    catch (NumberBail)
+                    else
                     {
-                        misses++;
-                        return RunFirstTier(rest[at], ref env);
+                        try
+                        {
+                            for (; at < tests.Length; at++)
+                            {
+                                // A null test is the else. The test first: when it can't answer, nothing of this statement has happened.
+                                bool ok = tests[at] == null || quick[at].Eval(ref env);
+                                Step(interpreter, module, elements[at]);
+                                if (ok) break;
+                            }
+                        }
+                        catch (NumberBail)
+                        {
+                            misses++;
+                            return RunFirstTier(rest[at], ref env);
+                        }
+                        if (at == tests.Length) return Go;
                     }
-                    if (at == tests.Length) return Go;
                     if (own[at].Length != 0) Reset(env.Slots, own[at]);
                     int done = RunSteps(bodies[at], ref env);
                     if (done != Go) return done;
-                    for (int i = at + 1; i < elements.Length; i++) Step(interpreter, module, elements[i]);
+                    // The statements after the one that ran, counted together when no check falls due among them.
+                    int after = elements.Length - at - 1;
+                    if (after > 0)
+                    {
+                        if (interpreter.steps + after < interpreter.stepStop) interpreter.steps += after;
+                        else for (int i = at + 1; i < elements.Length; i++) Step(interpreter, module, elements[i]);
+                    }
                     return Go;
                 }
                 return RunFirstTier(rest[0], ref env);
@@ -299,9 +342,11 @@ namespace KScript.Runtime
                 return item.Index is SlotNumber index && index.Slot == loopSlot && item.Slot != loopSlot ? item.Slot : -1;
             }
 
+            private readonly Comparison quick = new(test);
+
             internal override int Fast(ref NumberEnv env)
             {
-                bool ok = test.Eval(ref env);
+                bool ok = quick.Eval(ref env);
                 Step(interpreter, module, element);
                 if (!ok) return Go;
                 if (own.Length != 0) Reset(env.Slots, own);
@@ -333,6 +378,7 @@ namespace KScript.Runtime
             LoopStep[] body, int[] own) : TypedStep(fallback)
         {
             private int misses;
+            private readonly Comparison quick = new(test);
 
             /// <summary>The loop as a statement of the first tier, which has counted the statement's step (see Guarded).</summary>
             public bool? RunStatement(Env env, Statement first, bool? chain)
@@ -363,7 +409,7 @@ namespace KScript.Runtime
                 while (true)
                 {
                     // The test first: when it can't answer, the first tier's turn counts this step and asks again.
-                    bool ok = test.Eval(ref env);
+                    bool ok = quick.Eval(ref env);
                     if (countStatement)
                     {
                         // Counted once the first test has answered: a loop handed back before then has counted nothing.
@@ -384,7 +430,10 @@ namespace KScript.Runtime
         {
             for (int i = 0; i < steps.Length; i++)
             {
-                int done = steps[i].Run(ref env);
+                LoopStep step = steps[i];
+                // $total += n on numbers, the commonest step of all, with no call (see NumberSetStep.TryAdd).
+                if (step is NumberSetStep sum && sum.TryAdd(ref env)) continue;
+                int done = step.Run(ref env);
                 if (done != Go) return done;
             }
             return Go;
@@ -517,9 +566,43 @@ namespace KScript.Runtime
                 return i;
             }
 
+            // The value read in place where it is a cell or a number written in the script (see Operand).
+            private readonly Operand operand = new(value);
+            // For TryAdd: 1 when the value is a number written in the script, 2 when it is a cell, 0 for any other.
+            private readonly byte adds = slots.Length != 1 || code != 1 ? (byte)0 : value is ConstantNumber ? (byte)1 : value is SlotNumber ? (byte)2 : (byte)0;
+            private readonly double constant = value is ConstantNumber number ? number.Value : 0;
+            private readonly int from = value is SlotNumber read ? read.Slot : -1;
+
+            /// <summary>
+            /// <c>$total += n</c> where the variable's cell holds a number and n is a number written in the script or
+            /// another such cell: what <see cref="Fast"/> does then, worked out here. False, with nothing changed or
+            /// counted, for anything else (a sum past the safe whole numbers and a step that falls due for a check
+            /// included), which <see cref="TypedStep.Run"/> then takes.
+            /// </summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            internal bool TryAdd(ref NumberEnv env, bool counted = true)
+            {
+                if (adds == 0) return false;
+                Cell[] cells = env.Slots;
+                ref Cell sum = ref cells[only];
+                if (sum.O != Number) return false;
+                double by = constant;
+                if (adds == 2)
+                {
+                    ref Cell other = ref cells[from];
+                    if (other.O != Number) return false;
+                    by = other.D;
+                }
+                double added = sum.D + by;
+                // Not counted for a caller that counts the step itself, having seen that no check falls due at it.
+                if (!(Math.Abs(added) < WholeNumbers.SafeLimit) || counted && !interpreter.StepQuick()) return false;
+                sum.D = added;
+                return true;
+            }
+
             internal override int Fast(ref NumberEnv env)
             {
-                double by = value.Eval(ref env);
+                double by = operand.Eval(ref env);
                 if (code == 1 && only >= 0)
                 {
                     // $total += n on a number already: the commonest step of all.

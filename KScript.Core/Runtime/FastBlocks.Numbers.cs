@@ -521,9 +521,14 @@ namespace KScript.Runtime
             private readonly int parameter;
             private readonly double literal;
             private readonly byte kind; // 0 the test's, 1 <, 2 <=, 3 ==, 4 !=
+            // "$cell % whole == literal" (or !=), an if chain's usual test, reads the cell and takes the remainder here,
+            // as RemainderByNumber does for a whole number; any other number is the operands' to work out.
+            private readonly int cell;
+            private readonly long by;
 
             public Comparison(TestNode test)
             {
+                cell = -1;
                 switch (test)
                 {
                     case LessTest less: kind = 1; left = less.left; right = less.right; break;
@@ -537,6 +542,36 @@ namespace KScript.Runtime
                     literal = c.Value;
                 }
                 else parameter = -1;
+                if (kind is 3 or 4 && left.Node is RemainderByNumber { left.Node: SlotNumber read } rest && right.Node is ConstantNumber than)
+                {
+                    cell = read.Slot;
+                    by = rest.By;
+                    literal = than.Value;
+                }
+            }
+
+            /// <summary>
+            /// Whether the test only reads cells, parameters and numbers written in the script: it calls nothing, so
+            /// it counts no step and looks at no count while it works out its answer.
+            /// </summary>
+            public bool ReadsOnly => kind != 0 && (cell >= 0 || Read(left.Node) && Read(right.Node));
+
+            private static bool Read(NumberNode node) => node is SlotNumber or ParameterNumber or ConstantNumber;
+
+            // A zero's sign (see RemainderByNumber) makes no difference to == or !=.
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            private bool WholeRemainder(ref NumberEnv env, out double rest)
+            {
+                ref Cell held = ref env.Slots[cell];
+                double x = held.D;
+                long whole = (long)x;
+                if (held.O == Number && whole == x)
+                {
+                    rest = whole % by;
+                    return true;
+                }
+                rest = 0;
+                return false;
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -549,6 +584,7 @@ namespace KScript.Runtime
                     a = env.Args[parameter];
                     b = literal;
                 }
+                else if (cell >= 0 && WholeRemainder(ref env, out a)) b = literal;
                 else
                 {
                     a = left.Eval(ref env);
