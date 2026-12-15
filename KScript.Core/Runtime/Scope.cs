@@ -406,21 +406,37 @@ namespace KScript.Runtime
         /// Changes a variable that has no declared type, isn't const and isn't a record field, in one walk. False (and
         /// nothing changed) for any other: the caller takes the full path, which says what is wrong.
         /// </summary>
-        internal bool TryAssignPlain(string name, object value)
+        internal bool TryAssignPlain(string name, object value) => AssignPlain(name, value) == PlainAssign.Assigned;
+
+        /// <summary>What <see cref="AssignPlain"/> did.</summary>
+        internal enum PlainAssign
+        {
+            /// <summary>No scope holds the variable (see <see cref="Has"/>).</summary>
+            Missing,
+            Assigned,
+            /// <summary>The variable is typed, const or a record field: the full path sets it, or says what is wrong.</summary>
+            Refused,
+        }
+
+        /// <summary>
+        /// <see cref="TryAssignPlain"/> that also says when no scope holds the variable, so a caller that would
+        /// declare it then needn't walk the scopes twice.
+        /// </summary>
+        internal PlainAssign AssignPlain(string name, object value)
         {
             for (Scope s = this; s != null; s = s.Parent)
             {
                 if (!s.vars.ContainsKey(name)) continue;
                 lock (s.vars)
                 {
-                    if (!s.vars.TryGetStored(name, out object old) || old is FieldBinding) return false;
-                    if (s.constants != null && s.constants.Contains(name)) return false;
-                    if (s.types != null && s.types.ContainsKey(name)) return false;
+                    if (!s.vars.TryGetStored(name, out object old) || old is FieldBinding) return PlainAssign.Refused;
+                    if (s.constants != null && s.constants.Contains(name)) return PlainAssign.Refused;
+                    if (s.types != null && s.types.ContainsKey(name)) return PlainAssign.Refused;
                     s.SetValue(name, value);
-                    return true;
+                    return PlainAssign.Assigned;
                 }
             }
-            return false;
+            return PlainAssign.Missing;
         }
 
         /// <summary>

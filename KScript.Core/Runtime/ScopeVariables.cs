@@ -330,7 +330,7 @@ namespace KScript.Runtime
             for (int i = 0; i < t.Count; i++)
             {
                 string n = names[i];
-                if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal))
+                if (ReferenceEquals(n, name) || n.Length == name.Length && n.Length != 0 && n[0] == name[0] && string.Equals(n, name, StringComparison.Ordinal))
                 {
                     value = t.ValueAt(i);
                     return true;
@@ -354,7 +354,7 @@ namespace KScript.Runtime
             for (int i = 0; i < t.Count; i++)
             {
                 string n = names[i];
-                if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal)) return ref t.ValueAt(i);
+                if (ReferenceEquals(n, name) || n.Length == name.Length && n.Length != 0 && n[0] == name[0] && string.Equals(n, name, StringComparison.Ordinal)) return ref t.ValueAt(i);
             }
             return ref Unsafe.NullRef<object>();
         }
@@ -378,7 +378,7 @@ namespace KScript.Runtime
                 for (int i = 0; i < t.Count; i++)
                 {
                     string n = names[i];
-                    if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal))
+                    if (ReferenceEquals(n, name) || n.Length == name.Length && n.Length != 0 && n[0] == name[0] && string.Equals(n, name, StringComparison.Ordinal))
                     {
                         hint = i;
                         value = Read(t.ValueAt(i));
