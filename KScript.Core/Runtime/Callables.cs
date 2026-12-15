@@ -389,6 +389,33 @@ namespace KScript.Runtime
                 return i;
             }
 
+            /// <summary>How many parameters the lambda names.</summary>
+            public int Parameters => parameters;
+
+            /// <summary>Whether <see cref="TryTestPick"/> can answer for picks of numbers.</summary>
+            public bool TestsPicks => body.PickTest != null;
+
+            /// <summary>The lambda's answer for one pick of numbers, when its body is a comparison of them (see LambdaBody.TryTestPick).</summary>
+            public bool TryTestPick(ReadOnlySpan<double> values, out bool matched) => body.TryTestPick(values, out matched);
+
+            /// <summary>
+            /// The lambda given the items of one pick, one for each parameter, as CorePackage.Apply gives them: the
+            /// items at <paramref name="picked"/> go straight into the frame, with no list or array made for the pick.
+            /// </summary>
+            public object CallPick(List<object> items, int[] picked)
+            {
+                try
+                {
+                    FastBlocks.Cell[] cells = frame ?? FastBlocks.NewFrame(body.Slots);
+                    for (int i = 0; i < picked.Length; i++) cells[i].O = Ownership.Share(items[picked[i]]);
+                    object result = Ownership.Share(body.RunFrame(lambda.Closure, cells));
+                    if (clear && frame != null) FastBlocks.Clear(frame);
+                    return result;
+                }
+                // Never true: notes the call in the error's call chain.
+                catch (Exception ex) when (CallChain.Leaving(ex, lambda)) { throw; }
+            }
+
             /// <summary>Whether <paramref name="item"/> is called here: false for one that takes <see cref="Call"/> (see CorePackage.Apply).</summary>
             public static bool Takes(object item) =>
                 item is double or string or bool
@@ -489,6 +516,9 @@ namespace KScript.Runtime
             // For a return type Values.ConvertTo handles alone (int, string, ...), the values it gives back unchanged.
             public PlainKind returnKind;
             public bool plainValue;
+            // The plain value compiled, and the module's compiler that made it (see Interpreter.CompiledValue).
+            public FastBlocks.LambdaBody valueBody;
+            public FastBlocks valueFast;
             public ParameterPlan parameterPlan;
             // "The 'n' argument of @f()" for each parameter, for errors: written once rather than on every call.
             public string[] argumentWords;
@@ -1066,7 +1096,12 @@ namespace KScript.Runtime
         {
             if (ValueExpression != null)
             {
-                if (shared.plainValue) return interpreter.Evaluate(ValueExpression, scope, ValueContext);
+                if (shared.plainValue)
+                {
+                    // fn dist() => .x * .x + .y * .y: compiled once, as a lambda's value is, for every call and every record.
+                    return interpreter.CompiledValue(ValueExpression, ValueContext, ref shared.valueBody, ref shared.valueFast) is { } compiled
+                        ? compiled.Run(scope) : interpreter.Evaluate(ValueExpression, scope, ValueContext);
+                }
                 var origin = Element.GetAttribute("value").Value;
                 if (ComponentScript.HtmlBlock(Element, origin) is { Error: null } html)
                     return new ComponentTemplate(html, scope, Module, origin);

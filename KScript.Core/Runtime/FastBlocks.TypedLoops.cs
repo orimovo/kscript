@@ -100,15 +100,26 @@ namespace KScript.Runtime
             private int misses;
         }
 
-        /// <summary>The steps of a loop or if body, or null when it holds an elif or else, whose chains the typed tier doesn't keep.</summary>
+        /// <summary>The steps of a loop or if body, an if with its elifs and else as one step (see IfChain); null when an elif or else has no if before it.</summary>
         private LoopStep[] LoopSteps(MarkupElement block, Lex lex)
         {
             List<MarkupElement> children = block.Children.OfType<MarkupElement>().ToList();
-            if (children.Any(c => c.Name is "elif" or "else")) return null;
-            var steps = new LoopStep[children.Count];
+            // An elif or else with no if before it is the interpreter's to report.
+            for (int i = 0; i < children.Count; i++)
+                if (children[i].Name is "elif" or "else" && (i == 0 || children[i - 1].Name is not ("if" or "elif"))) return null;
+            var steps = new List<LoopStep>(children.Count);
             for (int i = 0; i < children.Count; i++)
             {
                 MarkupElement child = children[i];
+                int after = i + 1;
+                while (after < children.Count && children[after].Name is "elif" or "else") after++;
+                if (child.Name == "if" && after > i + 1)
+                {
+                    // if, its elifs and its else are one step: what each found is handed to the next.
+                    steps.Add(IfChain(children.GetRange(i, after - i), lex));
+                    i = after - 1;
+                    continue;
+                }
                 // The first tier's own, with no typed loop inside: its loops are typed here already.
                 bool was = firstTierOnly;
                 firstTierOnly = true;
@@ -130,9 +141,109 @@ namespace KScript.Runtime
                 {
                     typed = null;
                 }
-                steps[i] = typed ?? new FirstTierStep(first);
+                steps.Add(typed ?? new FirstTierStep(first));
             }
-            return steps;
+            return steps.ToArray();
+        }
+
+        /// <summary>
+        /// <c>if</c> with its <c>elif</c>s and <c>else</c> as one step of a typed loop: typed when every test is, else
+        /// the first tier's statements run in turn, each told what the one before found.
+        /// </summary>
+        private LoopStep IfChain(List<MarkupElement> chain, Lex lex)
+        {
+            var firsts = new Statement[chain.Count];
+            bool was = firstTierOnly;
+            firstTierOnly = true;
+            try
+            {
+                for (int i = 0; i < firsts.Length; i++) firsts[i] = CompileStatement(chain[i], lex);
+            }
+            finally
+            {
+                firstTierOnly = was;
+            }
+            // The statements from one of them on, as RunStatements runs them: before it, no test was true.
+            var rest = new Statement[firsts.Length];
+            for (int from = 0; from < rest.Length; from++)
+            {
+                int start = from;
+                rest[from] = (env, _) =>
+                {
+                    bool? found = start == 0 ? null : false;
+                    for (int i = start; i < firsts.Length && Interpreter.Pending == null; i++) found = firsts[i](env, found);
+                    return null;
+                };
+            }
+            try
+            {
+                var tests = new TestNode[chain.Count];
+                var bodies = new LoopStep[chain.Count][];
+                var own = new int[chain.Count][];
+                for (int i = 0; i < chain.Count; i++)
+                {
+                    MarkupElement e = chain[i];
+                    ElementDefinition def = it.ResolveElement(module, e);
+                    if (def.Handler == null || def.Package is not CorePackage) return new FirstTierStep(rest[0]);
+                    if (e.Name != "else")
+                    {
+                        (ExprNode node, EvalContext ctx) = NumberAttribute(e, "test");
+                        tests[i] = node == null ? null : TypedTest(node, ctx, lex, InLoop);
+                        if (tests[i] == null) return new FirstTierStep(rest[0]);
+                    }
+                    else if (i != chain.Count - 1) return new FirstTierStep(rest[0]);
+                    Lex inner = lex.Child(e);
+                    bodies[i] = inner == null ? null : LoopSteps(e, inner);
+                    if (bodies[i] == null) return new FirstTierStep(rest[0]);
+                    own[i] = inner.Own;
+                }
+                return new IfChainStep(it, module, chain.ToArray(), tests, bodies, own, rest);
+            }
+            catch (Exception)
+            {
+                return new FirstTierStep(rest[0]);
+            }
+        }
+
+        /// <summary>
+        /// A typed if/elif/else chain. Each test is asked in turn and counts its statement's step, as the first tier
+        /// counts it; a test that can't answer typed hands the chain to the first tier from that statement on, the
+        /// ones before it having found nothing. The statements after the one that ran count their steps too.
+        /// </summary>
+        private sealed class IfChainStep(Interpreter interpreter, Module module, MarkupElement[] elements, TestNode[] tests,
+            LoopStep[][] bodies, int[][] own, Statement[] rest) : LoopStep
+        {
+            private int misses;
+
+            public override int Run(ref NumberEnv env)
+            {
+                int at = 0;
+                if (misses <= NumberMissesAllowed)
+                {
+                    try
+                    {
+                        for (; at < tests.Length; at++)
+                        {
+                            // A null test is the else. The test first: when it can't answer, nothing of this statement has happened.
+                            bool ok = tests[at] == null || tests[at].Eval(ref env);
+                            Step(interpreter, module, elements[at]);
+                            if (ok) break;
+                        }
+                    }
+                    catch (NumberBail)
+                    {
+                        misses++;
+                        return RunFirstTier(rest[at], ref env);
+                    }
+                    if (at == tests.Length) return Go;
+                    if (own[at].Length != 0) Reset(env.Slots, own[at]);
+                    int done = RunSteps(bodies[at], ref env);
+                    if (done != Go) return done;
+                    for (int i = at + 1; i < elements.Length; i++) Step(interpreter, module, elements[i]);
+                    return Go;
+                }
+                return RunFirstTier(rest[0], ref env);
+            }
         }
 
         private LoopStep TypedStatement(MarkupElement e, Lex lex, Statement first)
@@ -156,6 +267,8 @@ namespace KScript.Runtime
                 }
                 case "for":
                     return TypedFor(e, def, lex, first);
+                case "while":
+                    return TypedWhile(e, lex, first);
                 case "do":
                     return TypedAssignment(e, lex, first);
                 default:
@@ -193,6 +306,77 @@ namespace KScript.Runtime
                 if (!ok) return Go;
                 if (own.Length != 0) Reset(env.Slots, own);
                 return RunSteps(body, ref env);
+            }
+        }
+
+        /// <summary>
+        /// <c>while test</c> whose test is worked out typed (a comparison of numbers, a list's flag), with its body's
+        /// statements typed where they can be: null for any other loop, which stays with the first tier.
+        /// </summary>
+        private TypedWhileStep TypedWhile(MarkupElement e, Lex lex, Statement first)
+        {
+            if (!TypedLoops) return null;
+            (ExprNode node, EvalContext ctx) = NumberAttribute(e, "test");
+            TestNode test = node == null ? null : TypedTest(node, ctx, lex, InLoop);
+            Lex inner = lex.Child(e);
+            if (test == null || inner == null) return null;
+            LoopStep[] body = LoopSteps(e, inner);
+            return body == null ? null : new TypedWhileStep(first, it, module, e, test, body, inner.Own);
+        }
+
+        /// <summary>
+        /// A typed <c>while</c>. The loop keeps nothing of its own between turns, so when the test can't be answered
+        /// typed (it throws before anything changes) the first tier's loop takes over from that turn as if it had
+        /// run every turn before it.
+        /// </summary>
+        private sealed class TypedWhileStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, TestNode test,
+            LoopStep[] body, int[] own) : TypedStep(fallback)
+        {
+            private int misses;
+
+            /// <summary>The loop as a statement of the first tier, which has counted the statement's step (see Guarded).</summary>
+            public bool? RunStatement(Env env, Statement first, bool? chain)
+            {
+                if (misses > NumberMissesAllowed) return first(env, chain);
+                var typed = new NumberEnv { Slots = env.Slots, Scope = env.Scope, Depth = interpreter.CurrentDepth, Run = NewRun() };
+                try
+                {
+                    Turns(ref typed);
+                    return null;
+                }
+                catch (NumberBail)
+                {
+                    misses++;
+                    return first(env, chain);
+                }
+            }
+
+            internal override int Fast(ref NumberEnv env)
+            {
+                // As a statement of a typed loop it counts its own step; as a statement of the first tier, Guarded counts it.
+                return Turns(ref env, countStatement: true);
+            }
+
+            private int Turns(ref NumberEnv env, bool countStatement = false)
+            {
+                Cell[] slots = env.Slots;
+                while (true)
+                {
+                    // The test first: when it can't answer, the first tier's turn counts this step and asks again.
+                    bool ok = test.Eval(ref env);
+                    if (countStatement)
+                    {
+                        // Counted once the first test has answered: a loop handed back before then has counted nothing.
+                        Step(interpreter, module, element);
+                        countStatement = false;
+                    }
+                    Step(interpreter, module, element);
+                    if (!ok) return Go;
+                    if (own.Length != 0) Reset(slots, own);
+                    int done = RunSteps(body, ref env);
+                    if (done == Go || done == Continue) continue;
+                    return done == Break ? Go : Stop;
+                }
             }
         }
 
@@ -843,7 +1027,10 @@ namespace KScript.Runtime
                     {
                         cell.D = index;
                         int count = CountTurns(interpreter, module, element, total - done);
-                        for (int j = 0; j < count; j++, index += stride) items[index] = v;
+                        // An item that holds the value already is left alone: the same reference written again changes
+                        // nothing, and each write of a reference pays for the collector's barrier (most of a sieve's time).
+                        for (int j = 0; j < count; j++, index += stride)
+                            if (!ReferenceEquals(items[index], v)) items[index] = v;
                         done += count;
                     }
                     cell.D = last;
