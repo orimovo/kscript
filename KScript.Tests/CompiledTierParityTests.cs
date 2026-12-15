@@ -432,4 +432,64 @@ public class CompiledTierParityTests
             Assert.Equal(type, ex.Type.ToString());
         }
     }
+
+    [Fact]
+    public void AddingToAVariableIsASumOrTextByWhatItHolds()
+    {
+        // $m starts as a number and becomes text part of the way through: the same statement then adds text.
+        SameInEveryTier("""
+            fn run() {
+              $t = 0
+              $s = 'a'
+              $m = 0
+              for i in 0..6 {
+                $t += $i
+                $s += $i
+                $m += $i
+                if $i == 3 { $m = 'now text ' }
+              }
+              return "{ $t } { $s } { $m }"
+            }
+            echo @run()
+            $t = 0
+            $s = 'a'
+            $i = 0
+            while $i < 5 {
+              $t += $i
+              $s += $i
+              $i += 1
+            }
+            echo "{ $t } { $s }"
+            $big = 9007199254740000
+            for i in 0..4 {
+              $big += $big
+            }
+            echo $big
+            """, "15 a012345 now text 45\n10 a01234\n144115188075840000\n");
+    }
+
+    [Theory]
+    [InlineData("[1, 2, 3]->reduce(fn(total, n) => $total + $n, 10)", "16")]
+    [InlineData("[1, 2, 3]->reduce(fn(total, n) => $total + $n)", "6")]
+    [InlineData("[]->reduce(fn(total, n) => $total + $n) ?? 'none'", "none")]
+    [InlineData("[5]->reduce(fn(total, n) => $total + $n)", "5")]
+    [InlineData("['a', 'b']->reduce(fn(total, n) => \"{ $total }{ $n }\", '>')", ">ab")]
+    [InlineData("[[1], [2]]->reduce(fn(total, n) => $total + $n, [])->count()", "2")]
+    [InlineData("[1, 2, 3]->reduce(fn(total: int, n: int) => $total + $n, 0)", "6")]
+    public void ReduceGivesItsFunctionTheTotalAndTheItem(string expression, string expected)
+    {
+        SameInEveryTier("echo " + expression, expected + "\n");
+    }
+
+    [Theory]
+    [InlineData("echo [1, 2, 3]->reduce(fn(total) => $total * 2, 1)", "Type")]
+    [InlineData("echo [1, 2]->reduce(fn(total, n) => $total->nothing(), 0)", "Name")]
+    public void AReduceThatCannotRunFailsTheSameWayInEveryTier(string script, string type)
+    {
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run(script, compile));
+            Assert.Equal(type, ex.Type.ToString());
+        }
+    }
 }

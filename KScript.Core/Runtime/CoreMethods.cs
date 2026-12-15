@@ -565,10 +565,18 @@ namespace KScript.Runtime
             {
                 bool started = c.Has(1);
                 object total = started ? c.Arg(1) : null;
+                ICallable fn = null;
                 foreach (object item in L(t))
                 {
-                    total = started ? c.Call(c.Fn(0), total, item) : item;
-                    started = true;
+                    if (!started)
+                    {
+                        total = item;
+                        started = true;
+                        continue;
+                    }
+                    fn ??= c.Fn(0);
+                    // A plain lambda is given the two values in their places, with no array made and its frame used again.
+                    total = fn is Lambda plain && plain.TryCallPlain(c.Interpreter, total, item, 2, out object next) ? next : c.Call(fn, total, item);
                 }
                 return total;
             });

@@ -420,7 +420,9 @@ namespace KScript.Runtime
             {
                 int lentAt = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int lent) ? lent : -1;
                 bool pure = node.Value.DescendantsAndSelf().All(n => n is LiteralNode or VariableNode or BinaryNode);
-                return new TextAppendStep(first, it, module, e, texts, piece, lentAt, pure);
+                var append = new TextAppendStep(first, it, module, e, texts, piece, lentAt, pure);
+                // $total += $i reads as a piece of text too: which it is depends on what the variable holds.
+                return TypedNumberAssignment(e, node, ctx, lex, first) is NumberSetStep sum ? new NumberOrTextStep(first, sum, append, texts) : append;
             }
             // $key = "k{ $i }": a declaration of the block's own, as AssignOutside makes it, or a variable of the region.
             return TypedValueAssignment(e, node, ctx, lex, first);
@@ -554,6 +556,22 @@ namespace KScript.Runtime
                 if (held != Number) cell.O = Number;
                 cell.D = result;
                 return Go;
+            }
+        }
+
+        /// <summary><c>$x += $y</c>, a sum when x holds a number and text added to text when it doesn't.</summary>
+        private sealed class NumberOrTextStep(Statement fallback, TypedStep number, TypedStep text, int[] slots) : TypedStep(fallback)
+        {
+            internal override int Fast(ref NumberEnv env)
+            {
+                Cell[] cells = env.Slots;
+                foreach (int slot in slots)
+                {
+                    object held = cells[slot].O;
+                    if (held == Unset) continue;
+                    return held == Number || held is double ? number.Fast(ref env) : text.Fast(ref env);
+                }
+                return text.Fast(ref env);
             }
         }
 
