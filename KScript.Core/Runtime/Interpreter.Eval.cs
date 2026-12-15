@@ -2684,19 +2684,24 @@ namespace KScript.Runtime
         internal UserFunction BindMethod(MarkupElement method, Scope closure, Scope typeClosure, Module module,
             IReadOnlyList<TypeCatch> typeCatches, object receiver)
         {
+            UserFunction bound = DeclaredMethod(method, typeClosure, module, typeCatches).Rebound(closure, receiver);
+            closure.DeclareFunction(bound.Name, bound);
+            return bound;
+        }
+
+        /// <summary>A type's method as it is declared once for its type, which every call of it is bound from (see <see cref="BindMethod"/>).</summary>
+        internal UserFunction DeclaredMethod(MarkupElement method, Scope typeClosure, Module module, IReadOnlyList<TypeCatch> typeCatches)
+        {
             var key = (method, typeClosure, typeCatches);
-            UserFunction declared;
             lock (declaredMethods)
             {
-                if (!declaredMethods.TryGetValue(key, out declared))
+                if (!declaredMethods.TryGetValue(key, out UserFunction declared))
                 {
                     declared = DeclareFunction(method, new Scope(typeClosure), module, typeCatches);
                     declaredMethods[key] = declared;
                 }
+                return declared;
             }
-            UserFunction bound = declared.Rebound(closure, receiver);
-            closure.DeclareFunction(bound.Name, bound);
-            return bound;
         }
 
         private readonly Dictionary<(MarkupElement, Scope, IReadOnlyList<TypeCatch>), UserFunction> declaredMethods = new();
