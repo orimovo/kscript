@@ -754,8 +754,135 @@ public class CompiledTierParityTests
     [InlineData("$i = 0\n$t = 0\nwhile $i < 300 {\n  if $i % 3 == 0 { $t += 1 } elif $i % 3 == 1 { $t += $i } else { $t = $t - 1 }\n  if $i % 7 != 0 { $t += 2 }\n  $i += 1\n}\necho $t")]
     [InlineData("type P {\n  x: int\n  fn sum(by: int): int => .x + $by\n}\n$p = P({ x: 2 })\n$t = 0\nfor i in 0..300 {\n  $t += $p->sum($i)\n}\necho $t")]
     [InlineData("$base = 2\n$add = fn(x) => $x + $base\n$t = 0\nfor i in 0..300 {\n  $t = $add($t)\n}\necho $t")]
+    [InlineData("$base = 2\n$add = fn(x) => $x + $base\n$t = 0\n$i = 0\nwhile $i < 300 {\n  $t = $add($t) % 1003\n  if $add($i) % 2 == 0 { $t += 1 }\n  $i += 1\n}\necho $t")]
     public void FasterLoopsCountTheSameStepsInEveryTier(string script)
     {
         Assert.Equal(StepsNeeded(script, Compilation.Regions), StepsNeeded(script, Compilation.Full));
+    }
+
+    /// <summary>
+    /// A top-level loop that calls a lambda a variable holds keeps its variables in slots only while the lambda can't
+    /// tell: one that reads what the loop sets, a variable set to another lambda part-way, values that aren't numbers,
+    /// typed and constant variables, and a lambda that fails all give what the interpreter gives.
+    /// </summary>
+    [Fact]
+    public void ALoopCallingALambdaInAVariableMatchesTheInterpreter()
+    {
+        SameInEveryTier("""
+            // lambda reads a variable the loop sets: must see each new value
+            $t = 0
+            $peek = fn(x) => $x + $t
+            for i in 0..5 {
+              $t = $peek($i)
+            }
+            echo $t
+            // lambda reads the loop's own item name
+            $i = 100
+            $see = fn(x) => $x + $i
+            $u = 0
+            for i in 0..4 {
+              $u = $u + $see(1)
+            }
+            echo "{ $u } { $i }"
+            // variable called and set in the loop
+            $f = fn(x) => $x + 1
+            $g = fn(x) => $x * 2
+            $v = 1
+            for k in 0..6 {
+              $v = $f($v)
+              if $k == 2 { $f = $g }
+            }
+            echo $v
+            // base changes between loops
+            $base = 3
+            $add = fn(x) => $x + $base
+            $w = 0
+            for r in 0..3 {
+              $n = 0
+              while $n < 4 {
+                $w = $add($w)
+                $n += 1
+              }
+            }
+            echo $w
+            $base = 10
+            for r in 0..3 { $w = $add($w) }
+            echo $w
+            $base = 'px'
+            $s = 0
+            for r in 0..3 { $s = $add($s) }
+            echo $s
+            // two arguments, non-number values, missing and extra arguments
+            $mix = fn(a, b) => $a * $b + $base
+            $base = 0.5
+            $m = 1
+            for r in 1..5 { $m = $mix($m, $r) }
+            echo $m
+            $join = fn(a) => $a + 1
+            $txt = '7'
+            for r in 0..3 { $txt = $join($txt) }
+            echo $txt
+            $big = 9007199254740000
+            $grow = fn(x) => $x + 500
+            for r in 0..4 { $big = $grow($big) }
+            echo $big
+            for r in 0..2 {
+              try {
+                echo $mix(1)
+              } catch err {
+                echo $err.type
+              }
+            }
+            // typed and const outer variables written in a loop that calls
+            $typed: int = 0
+            const $fixed = 4
+            $inc = fn(x) => $x + $fixed
+            for r in 0..3 { $typed = $inc($typed) }
+            echo $typed
+            // the called variable holds something else
+            $notfn = 5
+            $z = 0
+            try {
+              for r in 0..3 { $z = $notfn($z) }
+            } catch err {
+              echo "{ $err.type } { $z }"
+            }
+            // error inside the lambda part-way: what was set stays set
+            $den = 2
+            $div = fn(x) => 12 / ($den - $x)
+            $q = 0
+            try {
+              for r in 0..5 { $q = $q + $div($r) }
+            } catch err {
+              echo "{ $err.type } { $q }"
+            }
+            // conditional, comparison and typed parameter bodies
+            $pick = fn(x) => $x > 2 ? $x : 0 - $x
+            $typedp = fn(x: int) => $x + 1
+            $c = 0
+            for r in 0..5 { $c = $c + $pick($r) + $typedp($r) }
+            echo $c
+            """, "10\n404 100\n32\n36\n66\n0pxpxpx\n44.5\n7111\n9007199254742000\nType\nType\n12\nType 0\nMath 18\n19\n");
+    }
+
+    [Fact]
+    public void ALambdaThatFailsInALoopFailsTheSameInEveryTier()
+    {
+        const string script = """
+            $den = 3
+            $div = fn(x) => 12 / ($den - $x)
+            fn run(n) {
+              $q = 0
+              for r in 0..$n { $q = $q + $div($r) }
+              return $q
+            }
+            echo @run(2)
+            """;
+        SameInEveryTier(script, "10\n");
+        foreach (Compilation compile in new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full })
+        {
+            var ex = Assert.Throws<KScriptException>(() => Run(script + "\n$q = 0\nfor r in 0..6 { $q = $q + $div($r) }", compile));
+            Assert.Equal(ErrorTypes.Math, ex.Type);
+        }
     }
 }
