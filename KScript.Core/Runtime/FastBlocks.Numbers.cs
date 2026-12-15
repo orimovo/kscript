@@ -646,6 +646,10 @@ namespace KScript.Runtime
                 }
                 case CommandCallNode { ArgumentList: not null } command:
                     return TypedCall(command, ctx, lex, parameters);
+                // $add($t) of a variable the loop borrowed: it was vetted as the loop started (see Borrowing.CallsReachNothing).
+                case CallNode { Callee: VariableNode callee } call when parameters == InLoop && lex.Region.Borrowed?.Contains(callee.Name) == true
+                    && lex.Candidates(callee.Name) is { Length: 1 } held:
+                    return TypedLambdaCall(call, held[0], ctx, lex);
                 case MethodCallNode { Name: "count", NullSafe: false, ArgumentList: not null, Arguments.Count: 0, Target: VariableNode counted }
                     when parameters == InLoop && lex.Candidates(counted.Name) is { Length: > 0 } holders:
                     return new CountNumber(it, module, holders);
@@ -653,20 +657,22 @@ namespace KScript.Runtime
                 {
                     NumberNode l = TypedNumber(bin.Left, ctx, lex, parameters), r = TypedNumber(bin.Right, ctx, lex, parameters);
                     if (l == null || r == null) return null;
-                    return code switch
-                    {
-                        1 => new AddNumber(l, r),
-                        2 => new SubtractNumber(l, r),
-                        3 => new MultiplyNumber(l, r),
-                        5 => r is ConstantNumber { Value: double by } && Math.Abs(by) >= 2 && Math.Abs(by) < WholeNumbers.SafeLimit && Math.Truncate(by) == by
-                            ? new RemainderByNumber(l, (long)by) : new RemainderNumber(l, r),
-                        _ => new OperatorNumber(code, l, r),
-                    };
+                    return OperatorOf(code, l, r);
                 }
                 default:
                     return null;
             }
         }
+
+        private static NumberNode OperatorOf(int code, NumberNode l, NumberNode r) => code switch
+        {
+            1 => new AddNumber(l, r),
+            2 => new SubtractNumber(l, r),
+            3 => new MultiplyNumber(l, r),
+            5 => r is ConstantNumber { Value: double by } && Math.Abs(by) >= 2 && Math.Abs(by) < WholeNumbers.SafeLimit && Math.Truncate(by) == by
+                ? new RemainderByNumber(l, (long)by) : new RemainderNumber(l, r),
+            _ => new OperatorNumber(code, l, r),
+        };
 
         /// <summary>
         /// A value of a sum or a test: a variable's cell, a parameter or a number written in the script are read in
@@ -816,6 +822,129 @@ namespace KScript.Runtime
         #endregion
 
         #region Calls
+
+        /// <summary>
+        /// <c>$add($t)</c> in a loop that keeps <c>$add</c> in a slot (see Borrowing): while it holds a lambda whose value
+        /// is numbers, the value is worked out here from the numbers given, with no call made.
+        /// </summary>
+        private NumberNode TypedLambdaCall(CallNode call, int slot, EvalContext ctx, Lex lex)
+        {
+            int count = call.Arguments.Count;
+            if (count is 0 or > 2) return null;
+            var args = new NumberNode[count];
+            for (int i = 0; i < count; i++)
+            {
+                ArgumentNode a = call.Arguments[i];
+                if (a.Name != null || a.Flag || a.Value == null) return null;
+                args[i] = TypedNumber(a.Value, ctx, lex, InLoop);
+                if (args[i] == null) return null;
+            }
+            return new LambdaCallNumber(it, slot, args);
+        }
+
+        private sealed class LambdaCallNumber(Interpreter interpreter, int slot, NumberNode[] args) : NumberNode
+        {
+            // The last lambda found here, as written: its value as numbers (null when it isn't one) and the variables
+            // of its closure the value reads.
+            private LambdaNode written;
+            private NumberNode body;
+            private string[] outer;
+            // What a run found (see NumberEnv.Run): the lambda, and its closure's variables as they are for the whole
+            // run, as nothing in a loop that borrows can set them.
+            private int run;
+            private Lambda found;
+            private Cell[] values;
+
+            private struct Pair
+            {
+                public double A, B;
+            }
+
+            public override double Eval(ref NumberEnv env)
+            {
+                if (env.Slots[slot].O is not Lambda lambda) return Bail();
+                if (!ReferenceEquals(found, lambda) || run != env.Run) Look(lambda, env.Run);
+                int depth = env.Depth + 1;
+                if (depth > interpreter.Options.MaxCallDepth || depth % StackCheckInterval == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return Bail();
+                Pair pair = default;
+                pair.A = args[0].Eval(ref env);
+                if (args.Length > 1) pair.B = args[1].Eval(ref env);
+                var inner = new NumberEnv
+                {
+                    Args = System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref pair.A, args.Length),
+                    Slots = values,
+                    Scope = lambda.Closure,
+                    Depth = depth,
+                    Run = env.Run,
+                };
+                return body.Eval(ref inner);
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private void Look(Lambda lambda, int now)
+            {
+                found = null;
+                if (!ReferenceEquals(written, lambda.Node))
+                {
+                    written = lambda.Node;
+                    var reads = new List<string>();
+                    body = Prepare(lambda.Node, reads);
+                    outer = reads.ToArray();
+                }
+                // A call that is timed is the usual way's to make.
+                if (body == null || Timing.Timings.Recorder != null) throw NumberBail.Instance;
+                Cell[] read = values is { } kept && kept.Length == outer.Length ? kept : new Cell[outer.Length];
+                for (int i = 0; i < outer.Length; i++)
+                {
+                    if (!lambda.Closure.TryGet(outer[i], out object value) || value is not double) throw NumberBail.Instance;
+                    read[i].O = value;
+                }
+                values = read;
+                run = now;
+                found = lambda;
+            }
+
+            private NumberNode Prepare(LambdaNode node, List<string> reads)
+            {
+                if (node.DotName != null || node.Parameters.Count != args.Length || node.Body is FunctionBlockNode) return null;
+                var own = new string[args.Length];
+                for (int i = 0; i < own.Length; i++)
+                {
+                    if (node.Parameters[i].Type != null || Array.IndexOf(own, node.Parameters[i].Name) >= 0) return null;
+                    own[i] = node.Parameters[i].Name;
+                }
+                return Numbers(node.Body, own, reads);
+            }
+
+            // The value as numbers: a parameter is one of the numbers given, any other variable one the closure holds.
+            private static NumberNode Numbers(ExprNode node, string[] own, List<string> reads)
+            {
+                switch (node)
+                {
+                    case LiteralNode { Kind: LiteralKind.Number, FenceTag: null } lit:
+                        return (lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value)) is double d ? new ConstantNumber(d) : null;
+                    case VariableNode v:
+                    {
+                        int at = Array.IndexOf(own, v.Name);
+                        if (at >= 0) return new ParameterNumber(at);
+                        at = reads.IndexOf(v.Name);
+                        if (at < 0)
+                        {
+                            at = reads.Count;
+                            reads.Add(v.Name);
+                        }
+                        return new SlotNumber(at);
+                    }
+                    case BinaryNode bin when NumberOperator(bin.Operator) is int code && code != 0 && !Interpreter.MayBeCompound(bin):
+                    {
+                        NumberNode l = Numbers(bin.Left, own, reads), r = Numbers(bin.Right, own, reads);
+                        return l == null || r == null ? null : OperatorOf(code, l, r);
+                    }
+                    default:
+                        return null;
+                }
+            }
+        }
 
         /// <summary>
         /// <c>@f(...)</c> of a script function whose body is numbers too, run straight into its typed body: the checks the

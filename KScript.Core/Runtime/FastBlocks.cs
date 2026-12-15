@@ -800,6 +800,7 @@ namespace KScript.Runtime
             {
                 GC.KeepAlive(nodes);
                 ControlSignal signal = borrowing != null && interpreter.Options.Debugger == null && !interpreter.HasSpawned
+                    && (borrowing.Calls == null || borrowing.CallsReachNothing(env.Scope))
                     ? borrowing.Block.RunBorrowing(env.Scope, borrowing)
                     : region.Run(env.Scope);
                 if (signal != null) Interpreter.Pending = signal;
@@ -832,10 +833,11 @@ namespace KScript.Runtime
         /// <summary>
         /// A top-level loop's copy that keeps the script's variables it uses in its slots while it runs, rather than
         /// looking each up in the scope at every step: they are read in when it starts and the ones it sets are put
-        /// back when it ends, however it ends. Only for a loop nothing else can look in on while it runs: no calls of
-        /// any kind, no lambdas, no &lt;echo&gt;, nothing left to the interpreter, and (checked as it starts) no
-        /// debugger or spawned function. A variable that is const, typed or a record's field, when the loop sets it,
-        /// stays in the scope.
+        /// back when it ends, however it ends. Only for a loop nothing else can look in on while it runs: no lambdas,
+        /// no &lt;echo&gt;, nothing left to the interpreter, and (checked as it starts) no debugger or spawned
+        /// function. Its only calls are of what a variable it never sets holds, <c>$add($t)</c>, and only while that is
+        /// a lambda that reaches nothing the loop sets (see <see cref="CallsReachNothing"/>). A variable that is const,
+        /// typed or a record's field, when the loop sets it, stays in the scope.
         /// </summary>
         private sealed class Borrowing
         {
@@ -849,6 +851,51 @@ namespace KScript.Runtime
             public bool[] Appends;
             // Where each one's Lent is kept, for an item set in it to be checked without asking the scope.
             public int[] Facts;
+            // The variables the loop calls, $add(...), and how many values each call gives; null when it calls none.
+            public string[] Calls;
+            public int[] Given;
+            // Every name the loop sets, its own items included: what a lambda it calls must not read.
+            public HashSet<string> Set;
+            // The lambda each call last found, already vetted: a loop run again asks only that it is the same one.
+            private LambdaNode[] vetted;
+
+            /// <summary>
+            /// Whether every variable the loop calls holds, as it starts, a lambda that can't tell the loop's
+            /// variables are in slots: one that takes exactly the values given, with no types to convert them, whose
+            /// value is made of its parameters, plain literals, operators and variables the loop never sets. The
+            /// loop never sets the variable either, so it holds that lambda until the loop ends.
+            /// </summary>
+            public bool CallsReachNothing(Scope scope)
+            {
+                vetted ??= new LambdaNode[Calls.Length];
+                for (int i = 0; i < Calls.Length; i++)
+                {
+                    if (!scope.TryGet(Calls[i], out object held) || held is not Lambda lambda) return false;
+                    LambdaNode node = lambda.Node;
+                    if (ReferenceEquals(vetted[i], node)) continue;
+                    if (node.DotName != null || node.Parameters.Count != Given[i] || node.Body is not ExprNode body || node.Body is FunctionBlockNode) return false;
+                    var own = new string[node.Parameters.Count];
+                    for (int p = 0; p < own.Length; p++)
+                    {
+                        if (node.Parameters[p].Type != null) return false;
+                        own[p] = node.Parameters[p].Name;
+                    }
+                    if (!ReachesNothing(body, own, Set)) return false;
+                    vetted[i] = node;
+                }
+                return true;
+            }
+
+            private static bool ReachesNothing(ExprNode node, string[] own, HashSet<string> set) => node switch
+            {
+                LiteralNode { FenceTag: null, Template: null, Kind: LiteralKind.Number or LiteralKind.String or LiteralKind.Bool or LiteralKind.Null } => true,
+                VariableNode v => Array.IndexOf(own, v.Name) >= 0 || !set.Contains(v.Name),
+                BinaryNode { Operator: "+" or "-" or "*" or "/" or "%" or "%%" or "~/" or "==" or "!=" or "<" or "<=" or ">" or ">=" or "and" or "or" } b =>
+                    ReachesNothing(b.Left, own, set) && ReachesNothing(b.Right, own, set),
+                UnaryNode { Operator: "-" or "not" } u => ReachesNothing(u.Operand, own, set),
+                ConditionalNode c => ReachesNothing(c.Condition, own, set) && ReachesNothing(c.WhenTrue, own, set) && ReachesNothing(c.WhenFalse, own, set),
+                _ => false,
+            };
         }
 
         /// <summary>What a borrowed variable's scope says of it, asked once as the loop starts (see Borrowing).</summary>
@@ -866,9 +913,13 @@ namespace KScript.Runtime
             var assigned = new HashSet<string>(StringComparer.Ordinal);
             var appended = new HashSet<string>(StringComparer.Ordinal);
             var changed = new HashSet<string>(StringComparer.Ordinal);
+            var calls = new Dictionary<string, int>(StringComparer.Ordinal);
+            var items = new HashSet<string>(StringComparer.Ordinal);
             try
             {
-                if (!Sealed(e, names, assigned, appended, changed) || names.Count == 0) return null;
+                if (!Sealed(e, names, assigned, appended, changed, calls, items) || names.Count == 0) return null;
+                // A variable the loop both calls and sets may come to hold anything.
+                if (calls.Keys.Any(n => assigned.Contains(n) || appended.Contains(n) || changed.Contains(n) || items.Contains(n))) return null;
                 string[] borrowed = names.ToArray();
                 if (CompileRegion(nodes, null, borrowed) is not RegionBlock block || block.Borrowed == null) return null;
                 return new Borrowing
@@ -880,6 +931,9 @@ namespace KScript.Runtime
                     Changed = borrowed.Select(n => changed.Contains(n)).ToArray(),
                     Appends = borrowed.Select(n => appended.Contains(n) && !assigned.Contains(n)).ToArray(),
                     Facts = block.Facts,
+                    Calls = calls.Count == 0 ? null : calls.Keys.ToArray(),
+                    Given = calls.Count == 0 ? null : calls.Values.ToArray(),
+                    Set = new HashSet<string>(assigned.Concat(appended).Concat(changed).Concat(items), StringComparer.Ordinal),
                 };
             }
             catch (Exception)
@@ -894,24 +948,29 @@ namespace KScript.Runtime
         };
 
         // Whether the loop's code can only reach its own variables (see Borrowing), and the names it uses.
-        private bool Sealed(MarkupElement e, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended, HashSet<string> changed)
+        private bool Sealed(MarkupElement e, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended, HashSet<string> changed,
+            Dictionary<string, int> calls, HashSet<string> items)
         {
             if (!SealedStatements.Contains(e.Name)) return false;
             foreach (MarkupAttribute attribute in e.Attributes)
             {
                 if (attribute.Value == null) return false;
-                if (e.Name == "for" && attribute.Name is "each" or "at") continue;
-                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned, appended, changed, NoExtensions)) return false;
+                if (e.Name == "for" && attribute.Name is "each" or "at")
+                {
+                    foreach (string item in attribute.ValueText.Split(',')) items.Add(item.Trim().TrimStart('$'));
+                    continue;
+                }
+                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned, appended, changed, NoExtensions, calls)) return false;
             }
             if (e.Name == "do")
             {
                 DecodedText content = it.ContentOf(module, e);
                 if (content != null && content.Value.Trim().Length > 0
-                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned, appended, changed, NoExtensions)) return false;
+                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned, appended, changed, NoExtensions, calls)) return false;
             }
             foreach (MarkupNode child in e.Children)
             {
-                if (child is MarkupElement inner && !Sealed(inner, names, assigned, appended, changed)) return false;
+                if (child is MarkupElement inner && !Sealed(inner, names, assigned, appended, changed, calls, items)) return false;
             }
             return true;
         }
@@ -920,7 +979,7 @@ namespace KScript.Runtime
         private bool NoExtensions => module.Extensions.Count == 0 && (module.ProjectExtensions == null || module.ProjectExtensions.Modules.Count == 0);
 
         private static bool SealedCode(ParseResult parsed, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended, HashSet<string> changed,
-            bool counts)
+            bool counts, Dictionary<string, int> calls)
         {
             if (parsed.Errors.Count > 0) return false;
             foreach (ExprNode root in parsed.Nodes)
@@ -938,11 +997,18 @@ namespace KScript.Runtime
                             {
                                 if (segment.Kind == TemplateSegmentKind.Text) continue;
                                 if (segment.Kind != TemplateSegmentKind.Interpolation || segment.Expression == null
-                                    || !SealedCode(segment.Expression, names, assigned, appended, changed, counts)) return false;
+                                    || !SealedCode(segment.Expression, names, assigned, appended, changed, counts, calls)) return false;
                             }
                             break;
                         case VariableNode v:
                             names.Add(v.Name);
+                            break;
+                        // $add($t): a call of what a variable holds, vetted as the loop starts (see Borrowing.CallsReachNothing).
+                        case CallNode { Callee: VariableNode callee, Arguments.Count: > 0 } call
+                            when !calls.TryGetValue(callee.Name, out int given) || given == call.Arguments.Count:
+                            calls[callee.Name] = call.Arguments.Count;
+                            break;
+                        case ArgumentNode { Name: null, Flag: false, Value: not null }:
                             break;
                         // $word->count() of a variable: the core method, which reaches nothing else.
                         case MethodCallNode { Name: "count", NullSafe: false, Arguments.Count: 0, Target: VariableNode } when counts:
