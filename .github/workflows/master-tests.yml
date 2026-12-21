@@ -1,0 +1,68 @@
+name: Master tests
+
+# The .NET tests on master, sent to Mergify Test Engine: CI runs no tests after a merge (ci.yml), and the runs of master
+# are the ones the Test Engine looks for flaky tests in. It reports only: nothing here gates a pull request.
+on:
+  push:
+    branches: [ master ]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+# Merges land in batches: a newer push replaces a run still going.
+concurrency:
+  group: master-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  test:
+    name: Tests on master
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      # The NuGet packages, from the cache ci-caches.yml keeps on master.
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build KScript.sln --configuration Release
+
+      # As CI's Test (linux) runs them, with a TRX file per assembly for the results. A failing test doesn't stop the
+      # upload.
+      - name: Test
+        id: tests
+        continue-on-error: true
+        env:
+          KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
+        run: >-
+          .github/scripts/run-tests.sh KScript.sln --no-build --configuration Release
+          --logger "console;verbosity=minimal" --logger trx
+          --results-directory "$RUNNER_TEMP/results" -- RunConfiguration.MaxCpuCount=0
+
+      # Under the name CI's Linux tests use, so a test has one history.
+      - name: Send the results to Mergify Test Engine
+        if: success() || failure()
+        continue-on-error: true
+        uses: ./.github/actions/test-engine
+        with:
+          results: ${{ runner.temp }}/results
+          job-name: test (linux)
+          outcome: ${{ steps.tests.outcome }}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Converts the .trx files dotnet test writes (--logger trx) into one JUnit XML file.
 
-Repowise's runtime evidence reads JUnit XML, not TRX: repowise.yml uploads the result as the test timings.
+Mergify Test Engine reads JUnit XML, not TRX: the test-engine action uploads the result.
 Usage: trx-to-junit.py <output.xml> <file.trx>...
 """
 import sys
