@@ -29,11 +29,11 @@ jobs:
       actions: read
       id-token: write
     name: Build (${{ matrix.rid }})
-    # Tag builds for macOS run on home-ci-macos (runner-warden: a fresh runner per job in a macOS VM): the Native AOT
+    # Tag builds for macOS run on the runner in the WARDEN_MACOS variable, if set (runner-warden: a fresh runner per job in a macOS VM): the Native AOT
     # compiler peaks at about 6.4 GB, and GitHub's standard macOS runner (3 cores, 7 GB) swaps, taking 3 to 18
     # minutes against about 4 on Linux. Tag pushes and runs by hand (both need write access) use it; pull requests stay
-    # on GitHub's runners, so code from a pull request never runs on home-ci.
-    runs-on: ${{ matrix.release-runner && github.event_name != 'pull_request' && 'home-ci-macos' || matrix.os }}
+    # on GitHub's runners, so code from a pull request never runs on a self-hosted runner.
+    runs-on: ${{ matrix.release-runner && github.event_name != 'pull_request' && vars.WARDEN_MACOS || matrix.os }}
     container: ${{ matrix.image }}
     strategy:
       fail-fast: false
@@ -414,9 +414,9 @@ jobs:
   verify:
     name: Verify installers (${{ matrix.os }})
     needs: release
-    # The macOS check runs on home-ci-macos too, so a release never waits for one of GitHub's macOS runners (an account
+    # The macOS check follows WARDEN_MACOS too, so a release never waits for one of GitHub's macOS runners (an account
     # can run only 5 macOS jobs at once, shared with every pull request).
-    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && 'home-ci-macos' || matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && vars.WARDEN_MACOS || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
