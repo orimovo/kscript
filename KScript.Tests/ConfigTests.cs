@@ -401,6 +401,8 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal("2026-01-02\n", Yaml.Write(new DateTime(2026, 1, 2)));
         Assert.Contains("must be text", Assert.Throws<KScriptException>(() => Yaml.Parse("? [1]\n: x\n")).Message);
         Assert.Throws<KScriptException>(() => Yaml.Write(SelfNested()));
+        var tooDeep = Assert.Throws<KScriptException>(() => Yaml.Parse(new string('[', 500) + new string(']', 500)));
+        Assert.Equal(ErrorTypes.Yaml, tooDeep.Type);
     }
 
     private static ScriptMap SelfNested()
