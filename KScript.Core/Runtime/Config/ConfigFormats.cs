@@ -27,6 +27,12 @@ namespace KScript.Runtime
                 string where = source == null ? string.Empty : $"{source}, ";
                 throw new KScriptException($"Not valid YAML ({where}line {ex.Start.Line}): {FirstLine(ex.InnerException?.Message ?? ex.Message)}", ErrorTypes.Yaml);
             }
+            catch (InvalidOperationException ex)
+            {
+                // YamlDotNet 18 stops at its own nesting limit, which is not a YamlException.
+                string where = source == null ? string.Empty : $" ({source})";
+                throw new KScriptException($"Not valid YAML{where}: {FirstLine(ex.Message)}", ErrorTypes.Yaml);
+            }
             if (stream.Documents.Count == 0) return null;
             if (stream.Documents.Count == 1) return FromNode(stream.Documents[0].RootNode, 0);
             return stream.Documents.Select(d => FromNode(d.RootNode, 0)).ToList();
