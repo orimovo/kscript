@@ -136,15 +136,25 @@ namespace KScript.Http
         /// <summary>The page runtime for the worker's next request (see <see cref="PageContext.TakeRuntime"/>).</summary>
         internal object TakePageRuntime() => page == null ? KeptPageRuntime : page.TakeRuntime();
 
-        public PageContext Page => page ??= new PageContext(App.SiteRoot, Request)
+        public PageContext Page
         {
-            KeptRuntime = KeptPageRuntime,
-            Live = Live,
-            HostItems = { [HttpPackage.ContextKey] = this, [AuthRequest.HostKey] = AuthSource },
-            StartupConfig = App.StartupConfig,
-            RoutedLiveProof = () => PageLive.Sign(new ScriptMap(), LiveProofScope),
-            LiveUnavailable = LiveUnavailable,
-        };
+            get
+            {
+                if (page != null) return page;
+                page = new PageContext(App.SiteRoot, Request)
+                {
+                    KeptRuntime = KeptPageRuntime,
+                    Live = Live,
+                    HostItems = { [HttpPackage.ContextKey] = this, [AuthRequest.HostKey] = AuthSource },
+                    StartupConfig = App.StartupConfig,
+                    RoutedLiveProof = () => PageLive.Sign(new ScriptMap(), LiveProofScope),
+                    LiveUnavailable = LiveUnavailable,
+                };
+                // The page has it now. A new runtime's host holds this request, so kept here too it would hold the last one.
+                KeptPageRuntime = null;
+                return page;
+            }
+        }
 
         /// <summary>True for a page file answered by its address: any method renders it, so a GET can always render it again.</summary>
         public bool FilePage { get; init; }
