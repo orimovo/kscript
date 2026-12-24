@@ -120,7 +120,18 @@ namespace KScript.Pages
         private PageRuntime runtime;
 
         /// <summary>The KScript interpreter for this request, made when the page first needs it.</summary>
-        internal PageRuntime Runtime => runtime ??= (KeptRuntime as PageRuntime)?.Rebind(this) ?? new PageRuntime(this);
+        internal PageRuntime Runtime
+        {
+            get
+            {
+                if (runtime != null) return runtime;
+                runtime = (KeptRuntime as PageRuntime)?.Rebind(this) ?? new PageRuntime(this);
+                // It is this request's now, or was turned down. Still held here, a runtime turned down keeps the
+                // request it last served, which keeps the one before it: every request the worker has answered.
+                KeptRuntime = null;
+                return runtime;
+            }
+        }
 
         /// <summary>
         /// A runtime an earlier request of a warm worker left (see <see cref="TakeRuntime"/>): this request uses it
@@ -135,6 +146,7 @@ namespace KScript.Pages
         public object TakeRuntime()
         {
             if (runtime == null) return KeptRuntime;
+            if (!runtime.Reusable) return null;
             if (Live != null || LiveCounter > 0 || ContainsModelForm || routeProof != null || InLiveAction || effects?.Count > 0
                 || parents?.Count > 0 || LiveRedirect != null || LiveDownload != null) return null;
             return runtime;

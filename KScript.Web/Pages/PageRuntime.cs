@@ -51,6 +51,9 @@ namespace KScript.Pages
         // Whether a later request may use this runtime again (see Rebind): not once the page ran a script of its own, a
         // component or a session lookup, whose state belongs to the request that made it.
         private bool reusable = true;
+
+        /// <summary>False once a request left state of its own in this runtime: no later request can use it.</summary>
+        internal bool Reusable => reusable;
         // How many names each module's globals held when made: a page that declared one there isn't used again.
         private readonly Dictionary<Module, int> globalCounts = new Dictionary<Module, int>(ReferenceEqualityComparer.Instance);
 
