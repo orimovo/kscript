@@ -894,14 +894,16 @@ public class HttpAppTests
                 """));
         var app = App(site);
         var requests = new List<WeakReference>();
-        for (int i = 0; i < 12; i++) requests.Add(CountOnce(app));
+        for (int i = 0; i < 24; i++) requests.Add(CountOnce(app));
         for (int i = 0; i < 3; i++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
-        // The worker still holds the newest until its next request; none before those.
-        Assert.DoesNotContain(requests.Take(requests.Count - 2), r => r.IsAlive);
+        // Each worker still holds the last request it answered, until its next one. A thread keeps its own worker,
+        // so how many workers answered these depends on the threads the requests ran on.
+        int held = requests.Count(r => r.IsAlive);
+        Assert.True(held <= app.IdleWorkers, $"{held} of {requests.Count} requests are still held by {app.IdleWorkers} idle workers.");
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
