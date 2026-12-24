@@ -870,6 +870,51 @@ public class HttpAppTests
     }
 
     [Fact]
+    public void AWarmWorkerLetsARequestGoWhenItsPageRuntimeIsNotUsedAgain()
+    {
+        // A view that imports a script leaves a page runtime the next request can't use. Handed on all the same, it
+        // held the request it served, which held the one before it: every request the worker had answered.
+        using var site = new TempSite(
+            ("lib/counter.kscript", """
+                $count = 0
+                fn bump() {
+                  $count += 1
+                  return $count
+                }
+                """),
+            ("views/count.html", "<import path=\"/lib/counter.kscript\" /><p>{ @bump() }</p>"),
+            ("routes.kscript", """
+                import KScript.Http
+
+                fn count() => @view('count')
+
+                Routes {
+                  Get(path: /count, to: @count)
+                }
+                """));
+        var app = App(site);
+        var requests = new List<WeakReference>();
+        for (int i = 0; i < 24; i++) requests.Add(CountOnce(app));
+        for (int i = 0; i < 3; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        // Each worker still holds the last request it answered, until its next one. A thread keeps its own worker,
+        // so how many workers answered these depends on the threads the requests ran on.
+        int held = requests.Count(r => r.IsAlive);
+        Assert.True(held <= app.IdleWorkers, $"{held} of {requests.Count} requests are still held by {app.IdleWorkers} idle workers.");
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference CountOnce(HttpApp app)
+    {
+        var request = new ScriptMap { ["method"] = "GET", ["path"] = "/count", ["body"] = string.Empty, ["headers"] = new ScriptMap(), ["query"] = new ScriptMap() };
+        Assert.Contains("<p>1</p>", app.Handle(request).Body);
+        return new WeakReference(request);
+    }
+
+    [Fact]
     public async Task RequestsWaitingOnEachOtherAllGetAThread()
     {
         // Past two requests a core the rest wait their turn, but not when the busy ones are only waiting: requests
